@@ -22,15 +22,16 @@ void ContactSearch::run(const std::vector<Agent>& population, bool bruteForce) {
             for (int j = i + 1; j < n; ++j)
                 checkPair(j);
         } else {
+            auto firstMatch = pairs.size();
             tree.findCandidates(center, radius, candidates);
             for (int j : candidates)
                 if (j > i)
                     checkPair(j);
+            // The first ID is already ordered. Only sort its matching neighbors.
+            if (pairs.size() > firstMatch + 1)
+                std::sort(pairs.begin() + firstMatch, pairs.end());
         }
     }
-    // Both methods must process events in the same order for deterministic replay.
-    if (!bruteForce)
-        std::sort(pairs.begin(), pairs.end());
     milliseconds = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 }
 } // namespace epi

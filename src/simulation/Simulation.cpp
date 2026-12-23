@@ -24,16 +24,19 @@ Simulation::Simulation(Settings options)
         Agent& agent = agents[id];
         agent.position = {float(9 + random() % 883), float(9 + random() % 553)};
         // Doctors have stable IDs. Immunity is independently shuffled.
-        agent.traits = (random() & 0x9e) | (id < settings.doctors);
+        agent.trail.fill(agent.position);
+        agent.traits = random() & (traitMask::speed | traitMask::turning | traitMask::priority);
+        if (id < settings.doctors)
+            agent.traits |= traitMask::doctor;
         if (random() % 10 == 0)
-            agent.traits |= 64;
+            agent.traits |= traitMask::limitedSpeed;
         if (i < immuneCount)
-            agent.traits |= 32;
+            agent.traits |= traitMask::immune;
         agent.health = agent.hasImmunity() ? Immune : Healthy;
         ++counts[agent.health];
 
         float angle = (random() % 6284) * 0.001f;
-        float speed = (21 + 9 * agent.speedLevel()) * (agent.staysHome() ? 0.3f : 1.f);
+        float speed = (21 + 9 * agent.speedLevel()) * (agent.hasLimitedSpeed() ? 0.3f : 1.f);
         agent.velocity = {speed * std::cos(angle), speed * std::sin(angle)};
     }
     int seeds = std::min(settings.initialCases, counts[Healthy]);
@@ -52,6 +55,10 @@ void Simulation::refreshSearch() {
 }
 
 bool Simulation::infect(int id, int source) {
+    if (id < 0 || id >= settings.population || source < -1 || source >= settings.population)
+        return false;
+    if (source >= 0 && agents[source].health != Infected)
+        return false;
     Agent& agent = agents[id];
     if (agent.health != Healthy)
         return false;
@@ -63,7 +70,7 @@ bool Simulation::infect(int id, int source) {
     if (source >= 0)
         graph.children[source].push_back(id);
     recoveries.push({tick + 18 * ticksPerSecond, id});
-    requests.push({agent.priority() ? 2 : 1, tick, id});
+    requests.push({agent.hasPriority() ? 2 : 1, tick, id});
     return true;
 }
 
@@ -78,6 +85,11 @@ static void advanceAxis(float& coordinate, float& velocity, float limit) {
 void Simulation::moveAgents() {
     for (int id = 0; id < settings.population; ++id) {
         Agent& agent = agents[id];
+        if ((tick - 1) % 4 == 0) {
+            auto& trail = agent.trail;
+            std::copy_backward(trail.begin(), trail.end() - 1, trail.end());
+            trail.front() = agent.position;
+        }
         // Four turning styles. Stagger the updates to keep paths continuous.
         if ((tick + id) % 30 == 0) {
             float turn = (int(random() % 201) - 100) * 0.001f * agent.movementStyle();
@@ -116,11 +128,17 @@ void Simulation::finishRecoveries() {
         --counts[Infected];
         ++counts[Recovered];
     }
-    while (!requests.empty() && agents[requests.top().id].health != Infected)
-        requests.pop();
+    discardExpiredEntries();
 }
 
-void Simulation::assignDoctor() {
+void Simulation::discardExpiredEntries() {
+    while (!requests.empty() && agents[requests.top().id].health != Infected)
+        requests.pop();
+    while (!recoveries.empty() && agents[recoveries.top().id].health != Infected)
+        recoveries.pop();
+}
+
+void Simulation::scheduleDoctorTurns() {
     // Distribute turns across a six-second cycle. Assistance is remote.
     int doctors = settings.doctors;
     doctorCredit += doctors;
@@ -139,6 +157,7 @@ void Simulation::dispatchNextDoctor() {
     recoveries.push({tick + 2 * ticksPerSecond, patient});
     lastDoctor = doctor;
     lastPatient = patient;
+    discardExpiredEntries();
     ++assisted;
 }
 
@@ -148,7 +167,7 @@ void Simulation::step() {
     finishRecoveries();
     if (tick % 6 == 0)
         processContacts();
-    assignDoctor();
+    scheduleDoctorTurns();
     if (tick % 30 == 0)
         history.record(counts);
 }

@@ -62,7 +62,27 @@ int main() {
     require(!dashboard.sim.bruteForce, "Back to Quadtree");
     click(860, 100);
     require(dashboard.reduced, "Low motion");
-    dashboard.reduced = false;
+    click(755, 100);
+    require(!dashboard.reduced && dashboard.trails, "Enable trails from low motion");
+    dashboard.restart({100, 0, 0, 0, 42});
+    dashboard.selected = 0;
+    dashboard.tab = 2;
+    render();
+    require(dashboard.descendants == 0, "New selection history");
+    dashboard.sim.infect(0);
+    dashboard.sim.infect(1, 0);
+    render();
+    require(dashboard.descendants == 1, "Inspector failed to refresh");
+    dashboard.restart({2000, 8, 5, 15, 42});
+    for (int i = 0; i < 12; ++i) {
+        dashboard.update(1.0 / 60);
+        render();
+    }
+    dashboard.compareSearches();
+    require(dashboard.indexed.pairs == dashboard.exhaustive.pairs, "Moving dense field mismatch");
+    int frozenTick = dashboard.sim.tick;
+    dashboard.update(.1);
+    require(dashboard.sim.tick == frozenTick, "Comparison must freeze the scene");
     dashboard.restart(Settings{});
     for (int i = 0; i < 720; ++i)
         dashboard.sim.step();

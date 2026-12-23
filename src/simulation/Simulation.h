@@ -50,7 +50,8 @@ class Simulation {
     void moveAgents();
     void processContacts();
     void finishRecoveries();
-    void assignDoctor();
+    void scheduleDoctorTurns();
+    void discardExpiredEntries();
     void dispatchNextDoctor();
 
   public:

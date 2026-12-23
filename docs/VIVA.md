@@ -25,14 +25,14 @@ I built a visual experiment to find nearby agents without checking every pair. I
 | Scan all pairs | O(n²) |
 | Rebuild spatial tree | O(n d) for depth limit d |
 | One query | O(visited nodes + candidate points) |
-| Order k matching Quadtree pairs | O(k log k) |
+| Order k matches in per-agent groups | O(k log k) upper bound |
 | BFS or DFS | O(V + E) worst case |
 | Union-Find with path compression and union by size | O(α(n)) amortized |
 | Heap push or pop | O(log n) |
 | Heap peek, agent lookup by ID and bit tests | O(1) |
 | Append counts to the 121-sample history | O(1) |
 
-A packed scene can still have quadratically many matches. Both methods store every match. Sorting Quadtree results takes additional work. The search timer excludes drawing, frame pacing and event processing.
+A packed scene can still have quadratically many matches. Both methods store every match. Only the matching neighbors of each agent need sorting. This keeps replay order consistent between algorithms. The search timer excludes drawing, frame pacing and event processing.
 
 ## Reading the display
 

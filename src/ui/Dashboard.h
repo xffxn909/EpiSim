@@ -16,12 +16,12 @@ constexpr const char* names[] = {"Healthy", "Infected", "Recovered", "Immune"};
 constexpr float speeds[] = {0.25f, 0.5f, 1, 2, 4};
 enum class Modal { None, Setup, Compare };
 
-void box(Rectangle rect, Color color, float radius = 7);
-void line(float x, float y, float endX, float endY, Color color, float width = 1);
-void symbol(Vector2 p, Health state, float size);
-string number(int value);
-string decimal(double value, int digits = 1);
-string clockLabel(int ticks);
+void drawPanel(Rectangle rect, Color color, float radius = 7);
+void drawLine(float x, float y, float endX, float endY, Color color, float width = 1);
+void drawHealthMarker(Vector2 p, Health state, float size);
+string formatCount(int value);
+string formatDecimal(double value, int digits = 1);
+string formatSimulationTime(int ticks);
 
 struct Dashboard {
     Simulation sim;
@@ -31,6 +31,9 @@ struct Dashboard {
     Font regular, bold;
     Vector2 mouse{};
     int selected = -1, tab = 0, speedIndex = 2;
+    // The history graph changes only when another agent becomes a case.
+    int inspectedId = -1, previousHealthyCount = -1;
+    int generation = 0, descendants = 0;
     bool paused = false, cells = false, links = false, trails = true, reduced = false;
     bool canClick = true, pointer = false, leftPressed = false, rightPressed = false;
     double accumulatedTime = 0;
@@ -38,16 +41,22 @@ struct Dashboard {
 
     void loadFonts();
     void unloadFonts();
-    void text(string label, float x, float y, float size = 17, Color color = paper, bool strong = false,
-              float align = 0);
-    bool button(Rectangle rect, string label, bool active = false, bool primary = false);
+    void drawLabel(string label, float x, float y, float size = 17, Color color = paper,
+                   bool strong = false, float align = 0);
+    bool drawButton(Rectangle rect, string label, bool active = false, bool primary = false);
     void restart(Settings options);
-    void compare();
+    void compareSearches();
     void update(double seconds);
     void draw(Vector2 cursor, bool leftClick, bool rightClick);
     void drawControls();
     void drawModal();
     void drawField();
+    int handleFieldInput();
+    void drawHistoryLinks();
+    void drawParticles();
+    void drawSelection(int hovered);
+    void drawLegend();
+    void toggleTrails();
     void drawSidebar();
     void drawTrend();
     void drawInspector();

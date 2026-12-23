@@ -18,17 +18,29 @@ inline float distanceSquared(Point a, Point b) {
     return dx * dx + dy * dy;
 }
 
+// Fixed traits, from the least significant bit to the most significant bit.
+namespace traitMask {
+constexpr std::uint8_t doctor = 1 << 0;
+constexpr std::uint8_t speed = 0b00000110;
+constexpr std::uint8_t turning = 0b00011000;
+constexpr std::uint8_t immune = 1 << 5;
+constexpr std::uint8_t limitedSpeed = 1 << 6;
+constexpr std::uint8_t priority = 1 << 7;
+} // namespace traitMask
+
 struct Agent {
-    Point position, velocity;
+    Point position{}, velocity{};
+    // Four recent positions, newest first. Sampled every four ticks.
+    std::array<Point, 4> trail{};
     std::uint8_t traits = 0;
     Health health = Healthy;
     int infectedAt = -1, helpedAt = -1;
     int parent = -1;
-    bool isDoctor() const { return traits & 1; }
-    int speedLevel() const { return (traits >> 1) & 3; }
-    int movementStyle() const { return (traits >> 3) & 3; }
-    bool hasImmunity() const { return traits & 32; }
-    bool staysHome() const { return traits & 64; }
-    bool priority() const { return traits & 128; }
+    bool isDoctor() const { return traits & traitMask::doctor; }
+    int speedLevel() const { return (traits & traitMask::speed) >> 1; }
+    int movementStyle() const { return (traits & traitMask::turning) >> 3; }
+    bool hasImmunity() const { return traits & traitMask::immune; }
+    bool hasLimitedSpeed() const { return traits & traitMask::limitedSpeed; }
+    bool hasPriority() const { return traits & traitMask::priority; }
 };
 } // namespace epi
