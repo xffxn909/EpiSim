@@ -1,13 +1,5 @@
-#include "simulation/ContactSearch.h"
-#include <iostream>
-#include <random>
-#include <stdexcept>
-
+#include "CoreChecks.h"
 using namespace epi;
-void require(bool ok, const char* message) {
-    if (!ok) throw std::runtime_error(message);
-}
-
 void checkSearches(const std::vector<Agent>& agents) {
     ContactSearch indexed, reference;
     indexed.run(agents, false);
@@ -36,4 +28,7 @@ void testSpatialSearch() {
 
 int main() {
     testSpatialSearch();
+    testStructures();
+    testSimulation();
 }
+

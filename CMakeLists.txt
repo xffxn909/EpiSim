@@ -8,6 +8,7 @@ option(EPISIM_DESKTOP "Build the raylib application" ON)
 add_library(epi_core
     src/structures/PointQuadtree.cpp
     src/simulation/ContactSearch.cpp
+    src/simulation/Simulation.cpp
 )
 target_include_directories(epi_core PUBLIC src)
 
