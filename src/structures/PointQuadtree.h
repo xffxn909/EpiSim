@@ -6,8 +6,8 @@ namespace epi {
 struct Region {
     float x, y, width, height;
     bool overlaps(Point center, float radius) const {
-        return center.x + radius >= x && center.x - radius <= x + width &&
-               center.y + radius >= y && center.y - radius <= y + height;
+        return center.x + radius >= x && center.x - radius <= x + width && center.y + radius >= y &&
+               center.y - radius <= y + height;
     }
 };
 
@@ -28,13 +28,13 @@ class PointQuadtree {
     void split(int nodeId, int depth, const std::vector<Agent>& population);
     void collect(int nodeId, Point center, float radius, std::vector<int>& result) const;
 
-public:
+  public:
     void rebuild(const std::vector<Agent>& population);
     void findCandidates(Point center, float radius, std::vector<int>& result) const;
-    template<class DrawRegion>
-    void forEachLeaf(DrawRegion draw) const {
+    template <class DrawRegion> void forEachLeaf(DrawRegion draw) const {
         for (const auto& node : nodes)
-            if (node.firstChild < 0) draw(node.region);
+            if (node.firstChild < 0)
+                draw(node.region);
     }
 };
 } // namespace epi

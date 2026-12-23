@@ -22,8 +22,10 @@ struct Recovery {
 struct Request {
     int priority, joined, id;
     bool before(Request other) const {
-        if (priority != other.priority) return priority > other.priority;
-        if (joined != other.joined) return joined < other.joined;
+        if (priority != other.priority)
+            return priority > other.priority;
+        if (joined != other.joined)
+            return joined < other.joined;
         return id < other.id;
     }
 };
@@ -35,7 +37,8 @@ struct PopulationHistory {
     void record(Counts counts) {
         samples[head] = counts;
         head = (head + 1) % capacity;
-        if (size < capacity) ++size;
+        if (size < capacity)
+            ++size;
     }
     Counts at(int i) const { return samples[(head - size + i + capacity) % capacity]; }
 };
@@ -43,13 +46,14 @@ struct PopulationHistory {
 class Simulation {
     std::mt19937 random;
     std::vector<int> pendingParent;
-    int doctorCursor = 0;
+    int doctorCursor = 0, doctorCredit = 0;
     void moveAgents();
     void processContacts();
     void finishRecoveries();
     void assignDoctor();
+    void dispatchNextDoctor();
 
-public:
+  public:
     Settings settings;
     int tick = 0, assisted = 0, lastDoctor = -1, lastPatient = -1;
     bool bruteForce = false;

@@ -1,0 +1,103 @@
+#include "ui/Dashboard.h"
+#include "rlgl.h"
+#include <iostream>
+#include <stdexcept>
+
+using namespace epi;
+
+static void require(bool ok, const char* message) {
+    if (!ok)
+        throw std::runtime_error(message);
+}
+
+// Read the current back buffer before swap, using the window's pixel size.
+static void captureFrame(const char* filename) {
+    rlDrawRenderBatchActive();
+    int width = GetScreenWidth(), height = GetScreenHeight();
+    Image frame{rlReadScreenPixels(width, height), width, height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+    require(ExportImage(frame, filename), "Could not save frame");
+    UnloadImage(frame);
+}
+
+int main() {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIDDEN);
+    InitWindow(1320, 820, "EpiSim UI test");
+    Dashboard dashboard;
+    dashboard.loadFonts();
+    auto render = [&](const char* filename = nullptr, Vector2 cursor = {-1, -1}, bool right = false) {
+        BeginDrawing();
+        ClearBackground(ink);
+        dashboard.draw(cursor, cursor.x >= 0 && !right, right);
+        if (filename)
+            captureFrame(filename);
+        EndDrawing();
+    };
+    auto click = [&](float x, float y) { render(nullptr, {x, y}); };
+
+    click(860, 35);
+    dashboard.update(.05);
+    require(dashboard.paused && dashboard.sim.tick == 0, "Pause");
+    click(972, 35);
+    require(dashboard.sim.tick == 1, "Step");
+    click(1070, 35);
+    require(dashboard.sim.tick == 0, "Restart");
+    click(1200, 35);
+    require(dashboard.modal == Modal::Setup, "Setup");
+    render("setup.png");
+    click(900, 270);
+    click(800, 626);
+    require(dashboard.sim.settings.population == 600 && !dashboard.paused, "New scenario");
+    int id = 0;
+    while (dashboard.sim.agents.at(id).health != Healthy)
+        ++id;
+    auto p = dashboard.sim.agents[id].position;
+    click(p.x + field.x, p.y + field.y);
+    require(dashboard.selected == id, "Inspect");
+    click(1050, 765);
+    require(dashboard.sim.agents[id].health == Infected && dashboard.selected == id, "Seed once");
+    click(1120, 100);
+    click(1190, 668);
+    require(dashboard.sim.bruteForce && dashboard.sim.search.checks == 179700, "All pairs");
+    click(1020, 668);
+    require(!dashboard.sim.bruteForce, "Back to Quadtree");
+    click(860, 100);
+    require(dashboard.reduced, "Low motion");
+    dashboard.reduced = false;
+    dashboard.restart(Settings{});
+    for (int i = 0; i < 720; ++i)
+        dashboard.sim.step();
+    dashboard.paused = true;
+    render("field.png");
+    click(510, 100);
+    require(dashboard.cells, "Cells");
+    dashboard.tab = 2;
+    dashboard.selected = 0;
+    for (int i = 0; i < dashboard.sim.settings.population; ++i)
+        if (dashboard.sim.graph.children[i].size() >
+            dashboard.sim.graph.children[dashboard.selected].size())
+            dashboard.selected = i;
+    render("agent.png");
+    click(1000, 100);
+    click(1090, 770);
+    require(dashboard.modal == Modal::Compare && dashboard.indexed.pairs == dashboard.exhaustive.pairs,
+            "Comparison");
+    render("comparison.png");
+    click(760, 630);
+    require(dashboard.modal == Modal::None, "Close comparison");
+    dashboard.tab = 1;
+    SetWindowSize(1000, 640);
+    render();
+    render("structures.png");
+    click(650, 38);
+    require(!dashboard.paused, "Resized play button");
+    auto start = dashboard.sim.agents[0].position;
+    for (int frame = 0; frame < 60; ++frame) {
+        dashboard.update(1.0 / 60);
+        render();
+    }
+    require(dashboard.sim.tick == 780 && distanceSquared(start, dashboard.sim.agents[0].position) > 0,
+            "Motion");
+    dashboard.unloadFonts();
+    CloseWindow();
+    std::cout << "Controls, resize and 60 animation frames passed\n";
+}

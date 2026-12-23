@@ -9,13 +9,15 @@ struct TransmissionGraph {
     explicit TransmissionGraph(int n = 0) : children(n) {}
 
     int generation(int target, int origin) const {
-        std::queue<std::pair<int,int>> frontier;
+        std::queue<std::pair<int, int>> frontier;
         frontier.emplace(origin, 0);
         while (!frontier.empty()) {
             auto [id, distance] = frontier.front();
             frontier.pop();
-            if (id == target) return distance;
-            for (int child : children[id]) frontier.emplace(child, distance + 1);
+            if (id == target)
+                return distance;
+            for (int child : children[id])
+                frontier.emplace(child, distance + 1);
         }
         return -1;
     }

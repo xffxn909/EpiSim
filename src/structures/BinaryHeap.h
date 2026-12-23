@@ -4,10 +4,10 @@
 
 namespace epi {
 // Each entry defines which of two items should be served first.
-template<class Entry>
-class BinaryHeap {
+template <class Entry> class BinaryHeap {
     std::vector<Entry> items;
-public:
+
+  public:
     bool empty() const { return items.empty(); }
     int size() const { return int(items.size()); }
     const Entry& top() const { return items.front(); }
@@ -17,7 +17,8 @@ public:
         int child = size() - 1;
         while (child > 0) {
             int parent = (child - 1) / 2;
-            if (!items[child].before(items[parent])) break;
+            if (!items[child].before(items[parent]))
+                break;
             std::swap(items[child], items[parent]);
             child = parent;
         }
@@ -30,8 +31,10 @@ public:
         int parent = 0;
         while (2 * parent + 1 < size()) {
             int child = 2 * parent + 1;
-            if (child + 1 < size() && items[child + 1].before(items[child])) ++child;
-            if (!items[child].before(items[parent])) break;
+            if (child + 1 < size() && items[child + 1].before(items[child]))
+                ++child;
+            if (!items[child].before(items[parent]))
+                break;
             std::swap(items[child], items[parent]);
             parent = child;
         }

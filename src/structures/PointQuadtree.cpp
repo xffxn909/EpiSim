@@ -46,16 +46,20 @@ void PointQuadtree::split(int nodeId, int depth, const std::vector<Agent>& popul
 
 void PointQuadtree::collect(int nodeId, Point center, float radius, std::vector<int>& result) const {
     const Node& node = nodes[nodeId];
-    if (!node.region.overlaps(center, radius)) return;
+    if (!node.region.overlaps(center, radius))
+        return;
     if (node.firstChild < 0) {
-        for (int id = node.head; id >= 0; id = nextId[id]) result.push_back(id);
+        for (int id = node.head; id >= 0; id = nextId[id])
+            result.push_back(id);
     } else {
-        for (int i = 0; i < 4; ++i) collect(node.firstChild + i, center, radius, result);
+        for (int i = 0; i < 4; ++i)
+            collect(node.firstChild + i, center, radius, result);
     }
 }
 
 void PointQuadtree::findCandidates(Point center, float radius, std::vector<int>& result) const {
     result.clear();
-    if (!nodes.empty()) collect(0, center, radius, result);
+    if (!nodes.empty())
+        collect(0, center, radius, result);
 }
 } // namespace epi
