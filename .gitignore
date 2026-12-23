@@ -1,0 +1,9 @@
+/build*/
+/out/
+.vs/
+*.user
+*.exe
+*.log
+*.zip
+*.dll
+.DS_Store
