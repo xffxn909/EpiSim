@@ -88,9 +88,9 @@ void Dashboard::drawTrend() {
 
 void Dashboard::drawInspector() {
     if (selected < 0) {
-        drawLabel("Inspect an agent", 964, 170, 23, paper, true);
-        drawLabel("Click a particle in the field.", 964, 213, 18, muted);
-        drawLabel("Pause or step for a closer look.", 964, 242, 18, muted);
+        drawLabel("Select a person", 964, 170, 23, paper, true);
+        drawLabel("Click a dot to see their health,", 964, 213, 18, muted);
+        drawLabel("traits and infection history.", 964, 242, 18, muted);
         return;
     }
     auto& agent = sim.agents[selected];
@@ -103,7 +103,7 @@ void Dashboard::drawInspector() {
         inspectedId = selected;
         previousHealthyCount = sim.counts[Healthy];
     }
-    drawLabel("Agent #" + to_string(selected + 1), 964, 157, 26, paper, true);
+    drawLabel("Person #" + to_string(selected + 1), 964, 157, 26, paper, true);
     drawLabel(names[agent.health], 1288, 163, 19, palette[agent.health], true, 1);
     drawLabel("TRAIT BYTE", 964, 218, 15, muted, true);
     drawLabel("bit 7  to  0", 1288, 218, 15, muted, false, 1);
@@ -125,14 +125,14 @@ void Dashboard::drawInspector() {
     row(424, "Priority flag", agent.hasPriority() ? "On" : "Off");
     drawLine(964, 472, 1288, 472, border);
     drawLabel("Transmission history", 964, 494, 21, paper, true);
-    row(543, "Parent",
-        agent.parent < 0 ? (agent.infectedAt >= 0 ? "Seed" : "None")
+    row(543, "Infected by",
+        agent.parent < 0 ? (agent.infectedAt >= 0 ? "Starting case" : "No one")
                          : "#" + to_string(agent.parent + 1));
     row(583, "Generation (BFS)", agent.infectedAt < 0 ? "-" : to_string(generation));
-    row(623, "Children", to_string(sim.graph.children[selected].size()));
-    row(663, "Descendants (DFS)", to_string(descendants));
+    row(623, "Direct infections", to_string(sim.graph.children[selected].size()));
+    row(663, "Direct and indirect (DFS)", to_string(descendants));
     if (agent.health == Healthy) {
-        if (drawButton({964, 744, 324, 48}, "Seed this agent", false, true))
+        if (drawButton({964, 744, 324, 48}, "Infect this person", false, true))
             sim.infect(selected);
     } else if (drawButton({964, 744, 324, 48}, "Clear selection")) {
         selected = -1;
@@ -146,10 +146,10 @@ void Dashboard::drawStructures() {
         drawLabel(value, 1288, y, 17, paper, true, 1);
     };
     drawLabel("Contact groups", 964, 160, 22, paper, true);
-    drawLabel("Union-Find  /  all past contacts", 964, 196, 16, mint);
-    row(240, "Groups", formatCount(sim.groups.count));
-    row(277, "Largest group", formatCount(sim.groups.largest));
-    row(314, "Last contact sample", formatCount(int(sim.search.pairs.size())));
+    drawLabel("Union-Find tracks all contacts so far", 964, 196, 16, mint);
+    row(240, "Separate groups", formatCount(sim.groups.count));
+    row(277, "People in largest group", formatCount(sim.groups.largest));
+    row(314, "Pairs at last check", formatCount(int(sim.search.pairs.size())));
     drawLine(964, 359, 1288, 359, border);
     drawLabel("Event queues", 964, 378, 22, paper, true);
     row(426, "Recovery heap entries", formatCount(sim.recoveries.size()));
@@ -172,10 +172,12 @@ void Dashboard::drawStructures() {
 
 void Dashboard::drawSidebar() {
     drawLine(948, 76, 948, 820, border);
-    const char* tabs[] = {"Overview", "Structures", "Agent"};
-    for (int i = 0; i < 3; ++i)
-        if (drawButton({964.f + i * 110, 89, 104, 38}, tabs[i], tab == i))
-            tab = i;
+    if (drawButton({964, 89, 96, 38}, "Overview", tab == 0))
+        tab = 0;
+    if (drawButton({1066, 89, 92, 38}, "Contacts", tab == 1))
+        tab = 1;
+    if (drawButton({1164, 89, 124, 38}, "Person details", tab == 2))
+        tab = 2;
     if (tab == 2)
         return drawInspector();
     if (tab == 1)

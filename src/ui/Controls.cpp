@@ -128,10 +128,14 @@ void Dashboard::drawControls() {
         if (drawButton({644.f + i * 59, 714, 52, 34}, labels[i], i == speedIndex))
             speedIndex = i;
     drawLine(32, 762, 932, 762, border);
-    drawLabel(
-        "Click an agent to inspect    /    Right-click to seed    /    Space to pause    /    Esc to "
-        "clear",
-        32, 776, 16, muted);
+    auto shortcut = [&](float x, const char* key, const char* action, float gap) {
+        drawLabel(key, x, 776, 16, paper, true);
+        drawLabel(action, x + gap, 776, 16, muted);
+    };
+    shortcut(32, "Click", "View person details", 43);
+    shortcut(254, "Right-click", "Infect a healthy person", 83);
+    shortcut(535, "Space", paused ? "Resume" : "Pause", 51);
+    shortcut(694, "Esc", "Deselect person", 32);
     if (!IsWindowHidden() && GetTime() > 1)
         drawLabel(to_string(GetFPS()) + " FPS", 932, 776, 16, mint, true, 1);
 }

@@ -11,8 +11,8 @@ Watch 100 to 2,000 agents move, inspect one agent's history, and compare two way
 Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses system fonts and runs offline. The simulation uses fictional rules and arbitrary time units for teaching DSA. It has no predictive or clinical use.
 
 1. Pause with **Space**. Toggle **Quadtree** to see the active subdivisions.
-2. Click a coral ring. The **Agent** tab decodes its trait byte and shows its parent, generation, children and descendants. White arrows show immediate history at current positions. **All links** adds the remaining history.
-3. Select **Structures** for cumulative contact groups and the heap queues. Press **C** to compare the exact contact lists and time each search.
+2. Click a coral ring. **Person details** shows the person's traits, who infected them and how many people were infected directly or indirectly. White arrows show immediate history at current positions. **All links** adds the remaining history.
+3. Select **Contacts** for cumulative contact groups and the heap queues. Press **C** to compare the exact contact lists and time each search.
 4. Open **New scenario**, set 2,000 agents and compare again. The timing includes building the tree and ordering results. Fewer distance checks do not always mean a faster search.
 5. For a fully healthy start, choose zero initial cases and zero immunity. Right-click a healthy dot to start a chain. Restart repeats the initial setup with the same seed.
 
@@ -27,7 +27,8 @@ Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses 
 | Restart or edit a new scenario | R or N |
 | Show spatial cells or all links | Q or L |
 | Toggle direction trails or low motion | T or M |
-| Inspect or seed a healthy agent | Left or right click |
+| View a person's details | Left-click a person |
+| Infect a healthy person | Right-click a healthy person |
 | Compare searches | C |
 | Close a dialog or clear selection | Esc |
 | Choose playback rate | 0.25x through 4x below the field |
