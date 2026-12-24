@@ -226,7 +226,7 @@ void Dashboard::draw(Vector2 cursor, bool leftClick, bool rightClick) {
     canClick = modal == Modal::None;
     BeginMode2D(camera);
     drawControls();
-    drawField();
+    drawField(camera);
     drawSidebar();
     if (modal != Modal::None) {
         bool openedThisFrame = canClick;
@@ -234,6 +234,7 @@ void Dashboard::draw(Vector2 cursor, bool leftClick, bool rightClick) {
         drawModal();
     }
     EndMode2D();
-    SetMouseCursor(pointer ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
+    SetMouseCursor(panning ? MOUSE_CURSOR_RESIZE_ALL :
+                   pointer ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 }
 } // namespace epi

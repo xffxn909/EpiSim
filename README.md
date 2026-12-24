@@ -22,6 +22,9 @@ Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses 
 
 | Action | Input |
 |---|---|
+| Zoom from 100% to 400% | Scroll over the field, use + and - buttons or press + and - |
+| Pan while zoomed in | Shift and left-drag, or drag with the middle mouse button |
+| Fit the full field | Reset view or 0 |
 | Pause or play | Space |
 | Advance one tick and pause | Right arrow or Step |
 | Restart or edit a new scenario | R or N |
@@ -48,7 +51,7 @@ ctest --test-dir build -C Release --output-on-failure
 .\build\Release\EpiSim.exe
 ```
 
-For a graphics check run **ui_checks.exe** in the Release folder. It opens a hidden rendering window, exercises controls and writes five PNGs. Use an empty working folder for these screenshots. Single-configuration generators place executables directly under build.
+For a graphics check run **ui_checks.exe** in the Release folder. It opens a hidden rendering window, exercises controls and writes six PNGs. Use an empty working folder for these screenshots. Single-configuration generators place executables directly under build.
 
 For a headless test configure with `cmake -S . -B core-build -DEPISIM_DESKTOP=OFF` and use that folder for build and CTest. This skips raylib entirely.
 

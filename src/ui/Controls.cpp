@@ -28,6 +28,8 @@ void Dashboard::restart(Settings options) {
         sim.refreshSearch();
     }
     inspectedId = -1;
+    view = {};
+    panning = false;
     selected = -1;
     tab = 0;
     accumulatedTime = 0;
@@ -96,6 +98,8 @@ void Dashboard::drawControls() {
     drawLabel("EpiSim", 74, 13, 34, paper, true);
     drawLine(207, 24, 207, 52, border);
     drawLabel("Population lab", 228, 24, 19, muted);
+    drawLabel(view.zoom > 1 ? "Shift + drag to pan" : "Seed " + to_string(sim.settings.seed),
+              396, 27, 16, muted);
     Color status = paused || !canClick ? palette[Immune] : mint;
     DrawCircleV({587, 38}, 4, status);
     drawLabel(paused || !canClick ? "PAUSED" : "LIVE", 600, 28, 15, status, true);
@@ -114,7 +118,7 @@ void Dashboard::drawControls() {
     }
     drawLine(0, 76, layoutWidth, 76, border);
     drawLabel("Simulation field", 32, 87, 21, paper, true);
-    drawLabel("Seed " + to_string(sim.settings.seed), 222, 91, 16, muted);
+    handleZoomControls();
     if (drawButton({476, 85, 124, 34}, "Quadtree", cells))
         cells = !cells;
     if (drawButton({610, 85, 94, 34}, "All links", links))

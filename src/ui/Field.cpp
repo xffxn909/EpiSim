@@ -1,4 +1,5 @@
 #include "Dashboard.h"
+#include "rlgl.h"
 #include <cmath>
 #include <algorithm>
 
@@ -34,8 +35,17 @@ static void drawDoctorBadge(Vector2 p) {
     drawLine(p.x, p.y - 4.5f, p.x, p.y + 4.5f, ink, 2.5f);
 }
 
-void Dashboard::drawField() {
+void Dashboard::drawField(const Camera2D& layout) {
     drawPanel(field, {18, 28, 39, 255}, 9);
+    int hovered = handleFieldInput();
+    // Clip the enlarged world before drawing the fixed-size legend and sidebar.
+    auto corner = GetWorldToScreen2D({field.x, field.y}, layout);
+    BeginScissorMode(int(std::round(corner.x)), int(std::round(corner.y)),
+                     int(std::round(field.width * scale)), int(std::round(field.height * scale)));
+    rlPushMatrix();
+    rlTranslatef(field.x + view.offset.x, field.y + view.offset.y, 0);
+    rlScalef(view.zoom, view.zoom, 1);
+    rlTranslatef(-field.x, -field.y, 0);
     for (int y = 15; y < fieldHeight; y += 30)
         for (int x = 15; x < fieldWidth; x += 30)
             DrawRectangleV({field.x + x, field.y + y}, {1.5f, 1.5f}, {40, 55, 69, 255});
@@ -46,21 +56,24 @@ void Dashboard::drawField() {
                                  {57, 83, 99, 255});
         });
 
-    int hovered = handleFieldInput();
     drawHistoryLinks();
     drawParticles();
+    rlPopMatrix();
     drawSelection(hovered);
+    EndScissorMode();
     drawLegend();
 }
 
 int Dashboard::handleFieldInput() {
     int nearest = -1;
-    float best = 14 * 14;
-    bool inside = canClick && CheckCollisionPointRec(mouse, field);
+    float hitRadius = std::max(9.f, 14.f / view.zoom);
+    float best = hitRadius * hitRadius;
+    bool inside = canClick && !panning && CheckCollisionPointRec(mouse, field);
     if (inside) {
+        Vector2 target = view.toField(mouse);
         for (int i = 0; i < sim.settings.population; ++i) {
             auto p = agentScreenPosition(sim.agents[i]);
-            float d = distanceSquared({p.x, p.y}, {mouse.x, mouse.y});
+            float d = distanceSquared({p.x, p.y}, {target.x, target.y});
             if (d < best) {
                 best = d;
                 nearest = i;
@@ -135,12 +148,18 @@ void Dashboard::drawSelection(int hovered) {
     for (int id : {hovered, selected}) {
         if (id < 0)
             continue;
-        auto p = agentScreenPosition(sim.agents[id]);
-        DrawRing(p, 10, 11.5f, 0, 360, 32, paper);
+        auto p = view.toDashboard(agentScreenPosition(sim.agents[id]));
+        if (!CheckCollisionPointRec(p, field))
+            continue;
+        float ring = 10 * view.zoom;
+        DrawRing(p, ring, ring+1.5f, 0, 360, 48, paper);
         if (id == selected) {
-            DrawRing(p, 16.5f, 17.5f, 0, 360, 48, Fade(paper, .5f));
-            float x = std::clamp(p.x + 12, field.x + 2, field.x + field.width - 68);
-            float y = std::max(field.y + 2, p.y - 31);
+            float range = ContactSearch::radius * view.zoom;
+            DrawRing(p, range-.5f, range+.5f, 0, 360, 64, Fade(paper, .5f));
+            float x = std::clamp(p.x + ring + 2, field.x + 2, field.x + field.width - 68);
+            float y = std::min(field.y + field.height - 26, p.y - ring - 22);
+            if (y < field.y + 2)
+                y = p.y + ring + 2;
             drawPanel({x, y, 64, 24}, paper, 5);
             drawLabel("#" + to_string(id + 1), x + 32, y + 2, 15, ink, true, .5f);
         }

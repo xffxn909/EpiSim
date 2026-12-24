@@ -90,6 +90,33 @@ int main() {
     render("field.png");
     click(510, 100);
     require(dashboard.cells, "Cells");
+    click(327, 102);
+    require(dashboard.view.zoom == 1.25f, "Zoom in");
+    click(220, 102);
+    require(dashboard.view.zoom == 1.f, "Zoom out");
+    Vector2 anchor{425, 335};
+    dashboard.view.zoomAt(anchor, 10);
+    Vector2 projected = dashboard.view.toDashboard(anchor);
+    require(dashboard.view.zoom == 4 && projected.x == anchor.x && projected.y == anchor.y,
+            "Cursor anchor and upper zoom limit");
+    dashboard.view.pan({-10000, 10000});
+    require(dashboard.view.offset.x == -3*field.width && dashboard.view.offset.y == 0, "Pan bounds");
+    dashboard.view.pan({1250, -750});
+    int visible = -1;
+    for (int i = 0; i < dashboard.sim.settings.population; ++i) {
+        Point position = dashboard.sim.agents[i].position;
+        auto point = dashboard.view.toDashboard({field.x + position.x, field.y + position.y});
+        if (CheckCollisionPointRec(point, {140,230,680,360})) {
+            visible = i;
+            click(point.x, point.y);
+            break;
+        }
+    }
+    require(visible >= 0 && dashboard.selected == visible, "Pick a person after zoom and pan");
+    render("zoom.png");
+    click(400, 102);
+    require(dashboard.view.zoom == 1 && dashboard.view.offset.x == 0 &&
+            dashboard.view.offset.y == 0 && dashboard.sim.tick == 720, "Reset view without restarting");
     dashboard.tab = 2;
     dashboard.selected = 0;
     for (int i = 0; i < dashboard.sim.settings.population; ++i)

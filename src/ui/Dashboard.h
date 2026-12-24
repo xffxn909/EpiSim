@@ -16,6 +16,16 @@ constexpr const char* names[] = {"Healthy", "Infected", "Recovered", "Immune"};
 constexpr float speeds[] = {0.25f, 0.5f, 1, 2, 4};
 enum class Modal { None, Setup, Compare };
 
+// The offset is measured in dashboard units, independent of the window size.
+struct FieldView {
+    float zoom = 1;
+    Vector2 offset{};
+    Vector2 toField(Vector2 point) const;
+    Vector2 toDashboard(Vector2 point) const;
+    void zoomAt(Vector2 anchor, float factor);
+    void pan(Vector2 delta);
+};
+
 void drawPanel(Rectangle rect, Color color, float radius = 7);
 void drawLine(float x, float y, float endX, float endY, Color color, float width = 1);
 void drawHealthMarker(Vector2 p, Health state, float size);
@@ -30,6 +40,8 @@ struct Dashboard {
     Modal modal = Modal::None;
     Font regular, bold;
     Vector2 mouse{};
+    FieldView view;
+    bool panning = false;
     int selected = -1, tab = 0, speedIndex = 2;
     // The history graph changes only when another agent becomes a case.
     int inspectedId = -1, previousHealthyCount = -1;
@@ -50,7 +62,8 @@ struct Dashboard {
     void draw(Vector2 cursor, bool leftClick, bool rightClick);
     void drawControls();
     void drawModal();
-    void drawField();
+    void drawField(const Camera2D& layout);
+    void handleZoomControls();
     int handleFieldInput();
     void drawHistoryLinks();
     void drawParticles();
