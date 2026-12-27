@@ -6,8 +6,8 @@
 namespace epi {
 constexpr float fieldWidth = 900, fieldHeight = 570;
 constexpr int ticksPerSecond = 60;
-enum Health { Healthy, Infected, Recovered, Immune };
-using Counts = std::array<int, 4>;
+enum Health { Healthy, Infected, Recovered, Immune, Dead };
+using Counts = std::array<int, Dead + 1>;
 
 struct Point {
     float x = 0, y = 0;
@@ -34,9 +34,11 @@ struct Agent {
     std::array<Point, 4> trail{};
     std::uint8_t traits = 0;
     Health health = Healthy;
-    int infectedAt = -1, helpedAt = -1;
+    int infectedAt = -1, helpedAt = -1, diedAt = -1;
+    int treatedBy = -1, target = -1;
     int parent = -1;
     bool isDoctor() const { return traits & traitMask::doctor; }
+    bool canTreat() const { return isDoctor() && health != Infected && health != Dead; }
     int speedLevel() const { return (traits & traitMask::speed) >> 1; }
     int movementStyle() const { return (traits & traitMask::turning) >> 3; }
     bool hasImmunity() const { return traits & traitMask::immune; }

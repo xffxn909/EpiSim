@@ -9,8 +9,9 @@ Build a desktop C++17 and raylib teaching simulator. The audience should be able
 
 ## 2. Events and analysis
 - Use a directed adjacency list for history, BFS for distance and DFS for descendants. Use Union-Find for cumulative contacts.
-- Schedule state transitions with a min heap and queue assistance with a max heap. Keep doctor roles independent of health. Store recent counts in a circular buffer.
+- Schedule risk checks with a min heap and prioritize patients within each doctor’s reach with a max heap. Keep doctor roles independent of health. Store recent counts in a circular buffer.
 - Verify replay, priority ordering, contact groups, history and state counts without opening a window.
+- Trigger the response once at the active case threshold. Reuse the Quadtree for pursuit and avoidance. Require in-person treatment for recovery and exclude dead people from future interactions while preserving history.
 
 ## 3. Visual experience
 - Put the live field first. Keep one stable scale and a compact instrument panel with counts, trend and search metrics. Use shape plus color, a brief event marker and optional trails. No scrolling or decorative motion.

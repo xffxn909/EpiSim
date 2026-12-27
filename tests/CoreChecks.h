@@ -11,7 +11,7 @@ inline void require(bool ok, const char* message) {
 
 inline void testStructures() {
     using namespace epi;
-    BinaryHeap<Recovery> schedule;
+    BinaryHeap<RiskCheck> schedule;
     for (int t : {17, 3, 4, 12, 0, 1})
         schedule.push({t, 0});
     for (int t : {0, 1, 3, 4, 12, 17})
@@ -54,6 +54,9 @@ inline void testSimulation() {
     Counts tally{};
     for (auto& agent : indexed.agents) {
         ++tally[agent.health];
+        if (agent.health == Recovered)
+            require(agent.treatedBy >= 0 && indexed.agents.at(agent.treatedBy).isDoctor(),
+                    "Every recovery needs a doctor");
         require(!agent.hasImmunity() || agent.health == Immune, "Immunity changed");
     }
     require(tally == indexed.counts && tally[Immune] == 60, "State totals");

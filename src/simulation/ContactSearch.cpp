@@ -12,6 +12,8 @@ void ContactSearch::run(const std::vector<Agent>& population, bool bruteForce) {
         tree.rebuild(population);
     int n = int(population.size());
     for (int i = 0; i < n; ++i) {
+        if (population[i].health == Dead)
+            continue;
         Point center = population[i].position;
         auto checkPair = [&](int j) {
             ++checks;
@@ -20,7 +22,8 @@ void ContactSearch::run(const std::vector<Agent>& population, bool bruteForce) {
         };
         if (bruteForce) {
             for (int j = i + 1; j < n; ++j)
-                checkPair(j);
+                if (population[j].health != Dead)
+                    checkPair(j);
         } else {
             auto firstMatch = pairs.size();
             tree.findCandidates(center, radius, candidates);
