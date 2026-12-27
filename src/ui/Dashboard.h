@@ -37,6 +37,8 @@ string formatSimulationTime(int ticks);
 struct Dashboard {
     Simulation sim;
     Settings draft;
+    bool editingThreshold = false;
+    string thresholdInput;
     ContactSearch indexed, exhaustive;
     Modal modal = Modal::None;
     Font regular, bold;
@@ -62,6 +64,7 @@ struct Dashboard {
     void update(double seconds);
     void draw(Vector2 cursor, bool leftClick, bool rightClick);
     void drawControls();
+    void drawDiscoveryThreshold();
     void drawModal();
     void drawField(const Camera2D& layout);
     void handleZoomControls();
