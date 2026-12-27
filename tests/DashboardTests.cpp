@@ -19,9 +19,47 @@ static void captureFrame(const char* filename) {
     UnloadImage(frame);
 }
 
+static void testClocks() {
+    require(formatClock(0) == "00:00.00" && formatClock(1) == "00:00.02", "Single tick");
+    require(formatClock(54) == "00:00.90" && formatClock(198) == "00:03.30", "Fractional times");
+    require(formatClock(3599) == "00:59.98" && formatClock(3600) == "01:00.00", "Minute rollover");
+    Dashboard clock;
+    for (int fps : {20, 30, 60, 75, 90, 120, 144, 165, 240}) {
+        clock.restart({100, 0, 0, 0, 42});
+        for (int frame = 0; frame < fps; ++frame)
+            clock.update(1.0 / fps);
+        require(clock.sim.tick == ticksPerSecond, "Frame rate changed clock");
+    }
+    int expected = -1;
+    for (int speed = 0; speed < 5; ++speed) {
+        clock.speedIndex = speed;
+        clock.restart({});
+        int frames = 0;
+        while (!clock.sim.discovered() && frames < 2000) {
+            clock.update(1.0 / 20);
+            ++frames;
+        }
+        require(clock.sim.discovered() && clock.sim.tick == clock.sim.discoveredAt,
+                "Skipped the discovery frame");
+        require(clock.sim.counts[Infected] == 40, "First visible count must match threshold");
+        if (speed == 0)
+            expected = clock.sim.tick;
+        require(clock.sim.tick == expected, "Speed changed discovery time");
+        clock.paused = true;
+        clock.update(.1);
+        require(clock.sim.tick == expected, "Paused discovery moved");
+        clock.paused = false;
+        clock.update(0);
+        require(clock.sim.tick == int(frames * speeds[speed] * 3), "Lost time on discovery frame");
+    }
+    std::cout << "Clock precision, nine frame rates and all five speeds passed at tick " << expected
+              << "\n";
+}
+
 int main() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIDDEN);
     InitWindow(1320, 820, "EpiSim UI test");
+    testClocks();
     Dashboard dashboard;
     dashboard.loadFonts();
     auto render = [&](const char* filename = nullptr, Vector2 cursor = {-1, -1}, bool right = false) {
@@ -34,6 +72,7 @@ int main() {
     };
     auto click = [&](float x, float y) { render(nullptr, {x, y}); };
 
+    render("before-discovery.png");
     click(860, 35);
     dashboard.update(.05);
     require(dashboard.paused && dashboard.sim.tick == 0, "Pause");
@@ -54,16 +93,22 @@ int main() {
         dashboard.thresholdInput = digits;
     };
     enterThreshold("9999");
-    click(600, 510);
-    require(dashboard.draft.discoveryThreshold == 340, "Exclude immune people from maximum");
+    click(800, 626);
+    require(dashboard.modal == Modal::Setup && dashboard.draft.discoveryThreshold == 9999,
+            "Do not silently clamp an invalid threshold");
+    render("invalid-threshold.png");
+    enterThreshold("340");
     click(900, 552);
     require(dashboard.draft.discoveryThreshold == 340, "Upper bound");
     click(900, 438);
-    require(dashboard.draft.discoveryThreshold == 320, "Recheck after immunity change");
     click(690, 270);
-    require(dashboard.draft.discoveryThreshold == 160, "Recheck after population change");
+    click(800, 626);
+    require(dashboard.modal == Modal::Setup && dashboard.draft.discoveryThreshold == 340,
+            "Changing population or immunity must not silently change discovery");
     enterThreshold("0");
-    click(690, 552);
+    click(800, 626);
+    require(dashboard.modal == Modal::Setup, "Reject zero");
+    click(900, 552);
     require(dashboard.draft.discoveryThreshold == 1, "Lower bound");
     click(480, 626);
     require(dashboard.draft.discoveryThreshold == 40, "Restore default");
@@ -91,6 +136,17 @@ int main() {
     require(dashboard.reduced, "Low motion");
     click(755, 100);
     require(!dashboard.reduced && dashboard.trails, "Enable trails from low motion");
+    dashboard.restart({100, 0, 0, 0, 42, 1});
+    dashboard.paused = true;
+    click(972, 35);
+    Point first = dashboard.sim.agents[0].position;
+    render("manual-discovery.png", {field.x + first.x, field.y + first.y}, true);
+    require(dashboard.sim.discoveredAt == 1 && dashboard.sim.counts[Infected] == 1,
+            "Right-click discovery");
+    click(1070, 35);
+    require(!dashboard.sim.discovered() && dashboard.sim.settings.discoveryThreshold == 1,
+            "Restart should keep the chosen value and clear discovery");
+    dashboard.paused = false;
     dashboard.restart({100, 0, 0, 0, 42});
     dashboard.selected = 0;
     dashboard.tab = 2;
@@ -111,7 +167,10 @@ int main() {
     dashboard.update(.1);
     require(dashboard.sim.tick == frozenTick, "Comparison must freeze the scene");
     dashboard.restart(Settings{});
-    for (int i = 0; i < 720; ++i)
+    while (!dashboard.sim.discovered() && dashboard.sim.tick < 720)
+        dashboard.sim.step();
+    render("discovery.png");
+    while (dashboard.sim.tick < 720)
         dashboard.sim.step();
     dashboard.paused = true;
     require(dashboard.sim.discovered(), "Default discovery");
@@ -121,11 +180,15 @@ int main() {
     render("doctor.png");
     dashboard.selected = -1;
     dashboard.tab = 0;
+    click(635, 100);
+    require(dashboard.links, "Infection links on");
+    click(635, 100);
+    require(!dashboard.links, "Infection links off");
     click(510, 100);
     require(dashboard.cells, "Cells");
-    click(327, 102);
+    click(174, 102);
     require(dashboard.view.zoom == 1.25f, "Zoom in");
-    click(220, 102);
+    click(52, 102);
     require(dashboard.view.zoom == 1.f, "Zoom out");
     Vector2 anchor{425, 335};
     dashboard.view.zoomAt(anchor, 10);
@@ -147,7 +210,7 @@ int main() {
     }
     require(visible >= 0 && dashboard.selected == visible, "Pick a person after zoom and pan");
     render("zoom.png");
-    click(400, 102);
+    click(250, 102);
     require(dashboard.view.zoom == 1 && dashboard.view.offset.x == 0 && dashboard.view.offset.y == 0 &&
                 dashboard.sim.tick == 720,
             "Reset view without restarting");
@@ -186,6 +249,26 @@ int main() {
     require(dashboard.indexed.pairs == dashboard.exhaustive.pairs, "Comparison after deaths");
     dashboard.restart(Settings{});
     require(!dashboard.sim.discovered() && dashboard.sim.counts[Dead] == 0, "Restart clears response");
+    SetWindowSize(880, 550);
+    dashboard.restart({2000, 0, 0, 0, 42, 2000});
+    render();
+    render("small.png");
+    dashboard.restart({100, 8, 5, 15, 42, 5});
+    render("initial-discovery.png");
+    require(dashboard.sim.discoveredAt == 0 && dashboard.sim.counts[Infected] == 8,
+            "Above the threshold at start");
+    dashboard.restart({100, 0, 0, 0, 42, 100});
+    for (int i = 0; i < 99; ++i) {
+        dashboard.sim.agents[i].position = {100, 100};
+        dashboard.sim.agents[i].velocity = {};
+        dashboard.sim.infect(i);
+    }
+    dashboard.sim.agents[99].position = {800, 500};
+    dashboard.sim.agents[99].velocity = {};
+    for (int i = 0; i < Simulation::riskInterval; ++i)
+        dashboard.sim.step();
+    require(!dashboard.sim.discovered() && dashboard.sim.counts[Dead] > 0, "Unreachable target");
+    render("unreachable.png");
     dashboard.unloadFonts();
     CloseWindow();
     std::cout << "Controls, resize and 60 animation frames passed\n";

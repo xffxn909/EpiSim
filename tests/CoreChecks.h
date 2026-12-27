@@ -47,6 +47,12 @@ inline void testSimulation() {
         indexed.step();
         reference.step();
         require(indexed.counts == reference.counts, "Replay mismatch");
+        require(indexed.discoveredAt == reference.discoveredAt, "Discovery replay mismatch");
+        if (!indexed.discovered())
+            require(indexed.counts[Infected] < indexed.settings.discoveryThreshold, "Late discovery");
+        if (indexed.discoveredAt == indexed.tick)
+            require(indexed.counts[Infected] == indexed.settings.discoveryThreshold,
+                    "Wrong trigger count");
         require(indexed.search.pairs == reference.search.pairs, "Pair mismatch");
     }
     require(indexed.graph.children == reference.graph.children, "History mismatch");

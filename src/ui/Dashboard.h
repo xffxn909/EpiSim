@@ -33,6 +33,7 @@ void drawHealthMarker(Vector2 p, Health state, float size);
 string formatCount(int value);
 string formatDecimal(double value, int digits = 1);
 string formatSimulationTime(int ticks);
+string formatClock(int ticks);
 
 struct Dashboard {
     Simulation sim;
@@ -64,7 +65,8 @@ struct Dashboard {
     void update(double seconds);
     void draw(Vector2 cursor, bool leftClick, bool rightClick);
     void drawControls();
-    void drawDiscoveryThreshold();
+    void drawStatus();
+    bool drawDiscoveryThreshold();
     void drawModal();
     void drawField(const Camera2D& layout);
     void handleZoomControls();

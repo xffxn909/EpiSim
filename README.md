@@ -10,8 +10,8 @@ Watch 100 to 2,000 agents move, inspect one agent's history, and compare two way
 
 Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses system fonts and runs offline. The simulation uses fictional rules and arbitrary time units for teaching DSA. It has no predictive or clinical use.
 
-1. Pause with **Space**. Toggle **Quadtree** to see the active subdivisions.
-2. Click a coral ring. **Person details** shows the person's traits, who infected them and how many people were infected directly or indirectly. White arrows show immediate history at current positions. **All links** adds the remaining history.
+1. Pause with **Space**. Toggle **Quadtree grid** to see the active subdivisions.
+2. Click a coral ring. **Person details** shows the person's traits, who infected them and how many people were infected directly or indirectly. White arrows show immediate history at current positions. **Infection links** adds the remaining history.
 3. Select **Contacts** for cumulative contact groups and treatment history. Press **C** to compare the exact contact lists and time each search.
 4. Open **New scenario**, set 2,000 agents and compare again. The timing includes building the tree and ordering results. Fewer distance checks do not always mean a faster search.
 5. For a fully healthy start, choose zero initial cases and zero immunity. Right-click a healthy dot to start a chain. Restart repeats the initial setup with the same seed.
@@ -20,9 +20,13 @@ Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses 
 
 ## Discovery and treatment
 
-In **New scenario**, click the **Discovery threshold** number and type a case count, then press **Enter** or click **Start simulation**. The **+** and **−** buttons change it by one. The range runs from 1 to the number of people without starting immunity, up to 2,000. Values outside the range are limited to the nearest valid count.
+In **New scenario**, click the **Discovery threshold** number and type a case count, then press **Enter** or click **Start simulation**. The **+** and **−** buttons change it by one. The range runs from 1 to the number of people without starting immunity, up to 2,000. If a value is outside that range, the form keeps your number and shows the valid range. Correct the threshold or change the population or immunity before starting.
 
-The header shows progress toward discovery. By default, the response starts when 40 people are infected at the same time. It stays on until restart. Starting cases and manual infections count too.
+Discovery uses **active infections**. The default threshold is 40. Initial cases and manual infections count. If the initial count already meets or exceeds the threshold, discovery happens at the start. If too few people remain alive and susceptible to reach the threshold, the header shows **Unreachable**.
+
+**Discovered at** records the first time the threshold was reached. **Simulation time** keeps advancing with playback. Both clocks use simulated minutes, seconds and hundredths. A violet line marks discovery on the population chart while the event is in view. Discovery stays active until restart, even if the number of infections falls.
+
+If several people become infected together, the first discovery frame shows the exact threshold. The simulation applies any remaining cases on the next tick, keeping their original sources.
 
 - Select a violet doctor or an infected person. The violet circle shows their 120-unit search range. Each moves toward the nearest eligible person in range. The connecting line shows the current target.
 - Healthy residents move away from the nearest case inside a 50-unit coral circle. Doctors prioritize care. Immune and recovered residents keep moving normally.
@@ -42,7 +46,7 @@ The header shows progress toward discovery. By default, the response starts when
 | Pause or play | Space |
 | Advance one tick and pause | Right arrow or Step |
 | Restart or edit a new scenario | R or N |
-| Show spatial cells or all links | Q or L |
+| Show the Quadtree grid or infection links | Q or L |
 | Toggle direction trails or low motion | T or M |
 | View a person's details | Left-click a person |
 | Infect a healthy person | Right-click a healthy person |

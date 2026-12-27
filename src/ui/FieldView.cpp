@@ -26,11 +26,11 @@ void FieldView::zoomAt(Vector2 anchor, float factor) {
 }
 
 void Dashboard::handleZoomControls() {
-    bool smaller = drawButton({202, 85, 36, 34}, "-");
-    bool larger = drawButton({310, 85, 36, 34}, "+");
-    bool reset = drawButton({354, 85, 104, 34}, "Reset view");
+    bool smaller = drawButton({32, 85, 40, 34}, "-");
+    bool larger = drawButton({152, 85, 40, 34}, "+");
+    bool reset = drawButton({202, 85, 112, 34}, "Reset view");
     if (canClick) {
-        Vector2 center{field.x + field.width/2, field.y + field.height/2};
+        Vector2 center{field.x + field.width / 2, field.y + field.height / 2};
         if (smaller || IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT))
             view.zoomAt(center, 0.8f);
         if (larger || IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD))
@@ -54,6 +54,6 @@ void Dashboard::handleZoomControls() {
         Vector2 delta = GetMouseDelta();
         view.pan({delta.x / scale, delta.y / scale});
     }
-    drawLabel(to_string(int(std::round(view.zoom * 100))) + "%", 274, 91, 16, mint, true, .5f);
+    drawLabel(to_string(int(std::round(view.zoom * 100))) + "%", 112, 91, 16, mint, true, .5f);
 }
 } // namespace epi

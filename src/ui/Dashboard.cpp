@@ -24,6 +24,11 @@ string formatSimulationTime(int ticks) {
     return buffer;
 }
 
+string formatClock(int ticks) {
+    int fraction = (ticks % ticksPerSecond * 100 + ticksPerSecond / 2) / ticksPerSecond;
+    return formatSimulationTime(ticks) + (fraction < 10 ? ".0" : ".") + to_string(fraction);
+}
+
 void drawPanel(Rectangle rect, Color color, float radius) {
     DrawRectangleRounded(rect, 2 * radius / std::min(rect.width, rect.height), 8, color);
 }
@@ -66,8 +71,7 @@ void Dashboard::drawLabel(string label, float x, float y, float size, Color colo
 }
 
 void Dashboard::drawTrend() {
-    drawLabel("Population history", 964, 406, 20, paper, true);
-    drawLabel("0 - 100%   /   60 s", 1288, 410, 15, muted, false, 1);
+    drawLabel("Population history", 964, 406, 22, paper, true);
     const auto& history = sim.history;
     for (int i = 0; i < 4; ++i)
         drawLine(965, 450.f + i * 33, 1288, 450.f + i * 33, border);
@@ -82,7 +86,12 @@ void Dashboard::drawTrend() {
         }
         DrawCircleV(previous, 3, palette[state]);
     }
-    drawLabel(formatSimulationTime(std::max(0, (sim.tick / 30 - 120) * 30)), 964, 555, 15, muted);
+    int start = std::max(0, (sim.tick / 30 - 120) * 30);
+    if (sim.discoveredAt >= start) {
+        float x = 965 + 323.f * (sim.discoveredAt - start) / (60 * ticksPerSecond);
+        drawLine(x, 450, x, 549, Fade(violet, .8f), 1.5f);
+    }
+    drawLabel(formatSimulationTime(start), 964, 555, 15, muted);
     drawLabel(formatSimulationTime(std::max(120, sim.tick / 30) * 30), 1288, 555, 15, muted, false, 1);
 }
 
@@ -105,8 +114,8 @@ void Dashboard::drawInspector() {
     }
     drawLabel("Person #" + to_string(selected + 1), 964, 157, 26, paper, true);
     drawLabel(names[agent.health], 1288, 163, 19, palette[agent.health], true, 1);
-    drawLabel("TRAIT BYTE", 964, 218, 15, muted, true);
-    drawLabel("bit 7  to  0", 1288, 218, 15, muted, false, 1);
+    drawLabel("Traits", 964, 211, 21, paper, true);
+    drawLabel("Bits 7 to 0", 1288, 218, 15, muted, false, 1);
     string bits = std::bitset<8>(agent.traits).to_string();
     for (int i = 0; i < 8; ++i) {
         float x = 964 + i * 41.f;
@@ -122,17 +131,18 @@ void Dashboard::drawInspector() {
     const char* turns[] = {"Straight", "Gentle", "Curved", "Winding"};
     row(387, "Movement",
         string(turns[agent.movementStyle()]) + (agent.hasLimitedSpeed() ? " / slow" : ""));
-    row(424, "Priority flag", agent.hasPriority() ? "On" : "Off");
+    row(424, "Treatment priority", agent.hasPriority() ? "On" : "Off");
     drawLine(964, 472, 1288, 472, border);
     drawLabel("Transmission history", 964, 494, 21, paper, true);
-    row(543, "Infected by",
-        agent.parent < 0 ? (agent.infectedAt >= 0 ? "Starting case" : "No one")
-                         : "#" + to_string(agent.parent + 1));
+    string source = agent.infectedAt < 0 ? "-" : "No parent";
+    if (agent.parent >= 0)
+        source = "#" + to_string(agent.parent + 1);
+    row(543, "Infection source", source);
     row(583, "Generation (BFS)", agent.infectedAt < 0 ? "-" : to_string(generation));
     row(623, "Direct infections", to_string(sim.graph.children[selected].size()));
     row(663, "Direct and indirect (DFS)", to_string(descendants));
     if (agent.health == Dead)
-        row(703, "Died at", formatSimulationTime(agent.diedAt));
+        row(703, "Died at", formatClock(agent.diedAt));
     else if (agent.target >= 0) {
         string action = agent.health == Infected ? "Seeking doctor"
                         : agent.canTreat()       ? "Seeking patient"
@@ -155,15 +165,14 @@ void Dashboard::drawStructures() {
         drawLabel(value, 1288, y, 17, paper, true, 1);
     };
     drawLabel("Contact groups", 964, 160, 22, paper, true);
-    drawLabel("Union-Find tracks all contacts so far", 964, 196, 16, mint);
+    drawLabel("All contacts since the start", 964, 196, 16, muted);
     row(240, "Separate groups", formatCount(sim.groups.count));
     row(277, "People in largest group", formatCount(sim.groups.largest));
     row(314, "Pairs at last check", formatCount(int(sim.search.pairs.size())));
     drawLine(964, 359, 1288, 359, border);
     drawLabel("Care and outcomes", 964, 378, 22, paper, true);
-    row(426, "Risk checks in heap", formatCount(sim.riskChecks.size()));
-    row(463, "Next risk check",
-        sim.riskChecks.empty() ? "-" : formatSimulationTime(sim.riskChecks.top().due));
+    row(426, "Awaiting treatment", formatCount(sim.counts[Infected]));
+    row(463, "Next risk check", sim.riskChecks.empty() ? "-" : formatClock(sim.riskChecks.top().due));
     row(500, "Last treatment",
         sim.lastPatient < 0
             ? "-"
@@ -194,8 +203,8 @@ void Dashboard::drawSidebar() {
         return drawInspector();
     if (tab == 1)
         return drawStructures();
-    drawLabel(formatCount(sim.settings.population), 964, 143, 36, paper, true);
-    drawLabel("total people", 1288, 159, 18, muted, false, 1);
+    drawLabel("Population", 964, 153, 22, paper, true);
+    drawLabel(formatCount(sim.settings.population), 1288, 149, 26, paper, true, 1);
     float start = 964;
     for (int i = 0; i <= Dead; ++i) {
         float fraction = float(sim.counts[i]) / sim.settings.population;
@@ -209,13 +218,15 @@ void Dashboard::drawSidebar() {
         drawLabel(formatCount(sim.counts[i]), 1196, y, 18, paper, true, 1);
         drawLabel(formatDecimal(100 * fraction) + "%", 1288, y, 16, muted, false, 1);
     }
-    drawLabel(to_string(sim.availableDoctors()) + " of " + to_string(sim.settings.doctors) +
-                  " doctors fit to treat",
-              964, 361, 17, violet);
+    drawLabel("Available doctors", 964, 361, 17, violet);
+    string doctors = sim.settings.doctors == 0
+                         ? "None"
+                         : to_string(sim.availableDoctors()) + " / " + to_string(sim.settings.doctors);
+    drawLabel(doctors, 1288, 361, 17, violet, true, 1);
     drawLine(964, 393, 1288, 393, border);
     drawTrend();
     drawLine(964, 592, 1288, 592, border);
-    drawLabel(sim.bruteForce ? "All pairs" : "Quadtree search", 964, 608, 21, paper, true);
+    drawLabel(sim.bruteForce ? "All pairs" : "Quadtree search", 964, 608, 22, paper, true);
     drawLabel(formatDecimal(sim.search.milliseconds, 2) + " ms", 1288, 611, 17, mint, true, 1);
     drawLabel("Distance checks", 964, 653, 18, muted);
     drawLabel(formatCount(sim.search.checks), 1288, 653, 18, paper, true, 1);
@@ -242,6 +253,8 @@ void Dashboard::draw(Vector2 cursor, bool leftClick, bool rightClick) {
     drawControls();
     drawField(camera);
     drawSidebar();
+    // Step, restart and manual infections can all change the clock or counts.
+    drawStatus();
     if (modal != Modal::None) {
         bool openedThisFrame = canClick;
         canClick = !openedThisFrame;

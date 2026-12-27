@@ -60,8 +60,10 @@ void Dashboard::update(double seconds) {
         return;
     if (IsKeyPressed(KEY_SPACE))
         paused = !paused;
-    if (IsKeyPressed(KEY_R))
+    if (IsKeyPressed(KEY_R)) {
         restart(sim.settings);
+        return;
+    }
     if (IsKeyPressed(KEY_Q))
         cells = !cells;
     if (IsKeyPressed(KEY_L))
@@ -85,11 +87,33 @@ void Dashboard::update(double seconds) {
     }
     if (!paused) {
         accumulatedTime += std::min(seconds, .1) * speeds[speedIndex] * ticksPerSecond;
-        while (accumulatedTime >= 1) {
+        // A fractional tick can be a rounding error below one at high frame rates.
+        while (accumulatedTime >= 1.0 - 1e-9) {
             sim.step();
-            accumulatedTime -= 1;
+            accumulatedTime = std::max(0.0, accumulatedTime - 1);
+            if (sim.discoveredAt == sim.tick)
+                break; // Present the threshold before consuming the remaining ticks.
         }
     }
+}
+
+void Dashboard::drawStatus() {
+    auto metric = [&](float x, string label, string value, Color color) {
+        drawLabel(label, x, 10, 15, muted);
+        drawLabel(value, x, 32, 21, color, true);
+    };
+    int threshold = sim.settings.discoveryThreshold;
+    string cases = formatCount(threshold) + (threshold == 1 ? " case" : " cases");
+    if (sim.discovered()) {
+        metric(232, "Discovery threshold", cases, paper);
+        metric(448, "Discovered at", formatClock(sim.discoveredAt), violet);
+    } else {
+        bool possible = sim.counts[Healthy] + sim.counts[Infected] >= threshold;
+        metric(232, "Active cases / threshold", formatCount(sim.counts[Infected]) + " / " + cases,
+               paper);
+        metric(448, "Discovery", possible ? "Pending" : "Unreachable", possible ? muted : coral);
+    }
+    metric(632, "Simulation time", formatClock(sim.tick), paused || !canClick ? palette[Immune] : mint);
 }
 
 void Dashboard::drawControls() {
@@ -98,16 +122,6 @@ void Dashboard::drawControls() {
         DrawCircleV({39.f + (i % 2) * 14, 30.f + (i / 2) * 14}, i == 3 ? 4.5f : 6, mark[i]);
     drawLabel("EpiSim", 74, 13, 34, paper, true);
     drawLine(207, 24, 207, 52, border);
-    string statusText = sim.discovered() ? "Discovered " + formatSimulationTime(sim.discoveredAt)
-                                         : "Discovery " + to_string(sim.counts[Infected]) + " / " +
-                                               to_string(sim.settings.discoveryThreshold);
-    drawLabel(statusText, 222, 26, 17, sim.discovered() ? violet : muted, true);
-    drawLabel(view.zoom > 1 ? "Shift + drag to pan" : "Seed " + to_string(sim.settings.seed), 410, 27,
-              16, muted);
-    Color status = paused || !canClick ? palette[Immune] : mint;
-    DrawCircleV({587, 38}, 4, status);
-    drawLabel(paused || !canClick ? "PAUSED" : "LIVE", 600, 28, 15, status, true);
-    drawLabel(formatSimulationTime(sim.tick), 698, 22, 23, paper, true);
     if (drawButton({808, 18, 118, 40}, paused ? "Play" : "Pause", false, true))
         paused = !paused;
     if (drawButton({936, 18, 88, 40}, "Step")) {
@@ -122,11 +136,10 @@ void Dashboard::drawControls() {
         modal = Modal::Setup;
     }
     drawLine(0, 76, layoutWidth, 76, border);
-    drawLabel("Simulation field", 32, 87, 21, paper, true);
     handleZoomControls();
-    if (drawButton({476, 85, 124, 34}, "Quadtree", cells))
+    if (drawButton({406, 85, 142, 34}, "Quadtree grid", cells))
         cells = !cells;
-    if (drawButton({610, 85, 94, 34}, "All links", links))
+    if (drawButton({558, 85, 146, 34}, "Infection links", links))
         links = !links;
     if (drawButton({714, 85, 96, 34}, "Trails", trails && !reduced))
         toggleTrails();
@@ -141,19 +154,19 @@ void Dashboard::drawControls() {
         drawLabel(key, x, 776, 16, paper, true);
         drawLabel(action, x + gap, 776, 16, muted);
     };
-    shortcut(32, "Click", "View person details", 43);
-    shortcut(254, "Right-click", "Infect a healthy person", 83);
-    shortcut(535, "Space", paused ? "Resume" : "Pause", 51);
-    shortcut(694, "Esc", "Deselect person", 32);
-    if (!IsWindowHidden() && GetTime() > 1)
-        drawLabel(to_string(GetFPS()) + " FPS", 932, 776, 16, mint, true, 1);
+    shortcut(32, "Click", "Inspect", 43);
+    shortcut(199, "Right-click", "Infect", 83);
+    shortcut(394, "Space", paused ? "Resume" : "Pause", 51);
+    if (selected >= 0)
+        shortcut(565, "Esc", "Deselect", 32);
+    if (view.zoom > 1)
+        shortcut(735, "Shift + drag", "Pan", 98);
 }
 
-void Dashboard::drawDiscoveryThreshold() {
+bool Dashboard::drawDiscoveryThreshold() {
     int immune = draft.population * draft.immunityPercent / 100;
     int maximum = draft.population - immune;
     int& threshold = draft.discoveryThreshold;
-    threshold = std::min(threshold, maximum);
 
     Rectangle input{734, 539, 137, 36};
     bool hovered = canClick && CheckCollisionPointRec(mouse, input);
@@ -170,7 +183,7 @@ void Dashboard::drawDiscoveryThreshold() {
             thresholdInput.pop_back();
         if ((leftPressed && !hovered) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
             if (!thresholdInput.empty())
-                threshold = std::clamp(std::stoi(thresholdInput), 1, maximum);
+                threshold = std::stoi(thresholdInput);
             editingThreshold = false;
         }
     }
@@ -180,10 +193,16 @@ void Dashboard::drawDiscoveryThreshold() {
     if (drawButton({881, 539, 44, 36}, "+") && threshold < maximum)
         ++threshold;
     drawLabel("Discovery threshold", 388, 531, 19);
-    drawLabel("Click to type 1 to " + formatCount(maximum) + " cases", 388, 557, 16, muted);
+    int entered = editingThreshold && !thresholdInput.empty() ? std::stoi(thresholdInput) : threshold;
+    bool valid = entered >= 1 && entered <= maximum;
+    string hint = "Enter 1 to " + formatCount(maximum) + " active cases";
+    if (valid && draft.initialCases >= entered)
+        hint = "Already met at the start";
+    drawLabel(hint, 388, 557, 16, valid ? muted : coral);
     drawPanel(input, editingThreshold ? mint : hovered ? border : ink);
     string value = editingThreshold ? thresholdInput + "|" : formatCount(threshold);
-    drawLabel(value, 802, 542, 19, editingThreshold ? ink : mint, true, .5f);
+    drawLabel(value, 802, 542, 19, editingThreshold ? ink : valid ? mint : coral, true, .5f);
+    return valid;
 }
 
 void Dashboard::drawModal() {
@@ -195,9 +214,9 @@ void Dashboard::drawModal() {
     }
     if (modal == Modal::Compare) {
         drawLabel("Search comparison", 388, 152, 28, paper, true);
-        drawLabel("Same frozen positions. Both searches include pair collection.", 388, 204, 17, muted);
-        drawLabel("QUADTREE", 747, 267, 15, mint, true, 1);
-        drawLabel("ALL PAIRS", 925, 267, 15, paper, true, 1);
+        drawLabel("Both searches use the same positions.", 388, 204, 17, muted);
+        drawLabel("Quadtree", 747, 267, 15, mint, true, 1);
+        drawLabel("All pairs", 925, 267, 15, paper, true, 1);
         auto row = [&](int i, string label, string a, string b) {
             float y = 311.f + i * 58;
             drawLine(388, y - 14, 925, y - 14, border);
@@ -213,9 +232,12 @@ void Dashboard::drawModal() {
         bool match = indexed.pairs == exhaustive.pairs;
         drawLabel(match ? "Identical contact pairs" : "Contact mismatch", 388, 494, 22,
                   match ? mint : coral, true);
-        double saved = 100.0 * (1.0 - double(indexed.checks) / std::max(1, exhaustive.checks));
-        drawLabel(formatDecimal(saved) + "% fewer checks. Timings vary between samples.", 388, 536, 17,
-                  muted);
+        if (exhaustive.checks > 0) {
+            double saved = 100.0 * (1.0 - double(indexed.checks) / exhaustive.checks);
+            drawLabel(formatDecimal(saved) + "% fewer distance checks", 388, 536, 17, muted);
+        } else {
+            drawLabel("No living pairs to compare", 388, 536, 17, muted);
+        }
         if (drawButton({388, 608, 250, 48}, "Measure again"))
             compareSearches();
         if (drawButton({651, 608, 274, 48}, "Back to field", false, true))
@@ -223,7 +245,7 @@ void Dashboard::drawModal() {
         return;
     }
     drawLabel("New scenario", 388, 152, 28, paper, true);
-    drawLabel("Choose a starting population. Reuse a seed to replay a run.", 388, 202, 17, muted);
+    drawLabel("Discovery begins when active cases reach your threshold.", 388, 202, 17, muted);
     auto adjust = [&](int i, string label, int& value, std::initializer_list<int> choices,
                       string suffix = "") {
         float y = 249.f + i * 58;
@@ -246,10 +268,13 @@ void Dashboard::drawModal() {
     if (drawButton({881, 481, 44, 36}, "+") && draft.seed < 9999)
         ++draft.seed;
     drawLabel(to_string(draft.seed), 802, 484, 19, mint, true, .5f);
-    drawDiscoveryThreshold();
+    bool valid = drawDiscoveryThreshold();
     if (drawButton({388, 608, 214, 48}, "Defaults"))
         draft = Settings{};
-    if (drawButton({615, 608, 310, 48}, "Start simulation", false, true)) {
+    if (!valid) {
+        drawPanel({615, 608, 310, 48}, border);
+        drawLabel("Check threshold", 770, 621, 16, muted, true, .5f);
+    } else if (drawButton({615, 608, 310, 48}, "Start simulation", false, true)) {
         restart(draft);
         paused = false;
     }
