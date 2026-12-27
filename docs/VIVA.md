@@ -6,7 +6,7 @@ I built a visual experiment to find nearby agents without checking every pair. I
 
 ## A one-minute demo
 
-1. Choose **New scenario → Defaults** and start at **0.25x**. Point out the case counter at the top. On the Windows build, seed 42 reaches 40 cases about 3.3 simulated seconds in. The response stays on even when the count falls.
+1. Choose **New scenario → Defaults** and start at **0.25x**. Point out the case counter at the top. With the default Windows settings, seed 42 reaches 40 active cases at **00:03.30**. Point out the violet line on the chart. **Discovered at** stays fixed while **Simulation time** advances. The response stays on even when the count falls.
 2. Pause after discovery and click a violet cross. The large circle is the search range. The small white circle is the treatment range. The doctor and an infected person can see each other before they are close enough for treatment. Resume and watch for a blue square.
 3. Click a healthy resident near an infected person. The coral circle shows the shorter avoidance range. The inspector identifies the person they are avoiding. The same Quadtree supports all three ranges.
 4. Switch to **4x**. Select a gray X to show that a dead person keeps their ID and history. Press **C** to compare the two contact searches on the remaining living people.
@@ -51,6 +51,6 @@ A packed scene can still have quadratically many matches. Both methods store eve
 
 ## Reading the display
 
-The simulation runs at 60 fixed ticks per simulated second. Contacts and spatial cells refresh every six ticks. The comparison button samples the current positions. New cases are applied together so a newly changed agent cannot trigger another transition in that sample. Counts update immediately and the chart samples twice per simulated second.
+The simulation runs at 60 fixed ticks per simulated second. Contacts and spatial cells refresh every six ticks. The comparison button samples the current positions. The simulation decides new cases before applying them, so nobody can pass an infection on in the same sample. When a batch crosses the threshold, the first discovery frame stops at that exact count. Any remaining cases keep their original sources and appear one tick later. Starting above the threshold means discovery at time zero. A high threshold can become unreachable if deaths leave too few people available. Counts update immediately and the chart samples twice per simulated second.
 
 Restart reproduces the initial settings on the same build. Repeat manual actions at the same tick for identical replay. Different C++ standard libraries can produce different shuffles. All rules are classroom examples with arbitrary units.

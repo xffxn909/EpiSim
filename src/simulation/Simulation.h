@@ -47,9 +47,11 @@ struct PopulationHistory {
 class Simulation {
     std::mt19937 random;
     std::vector<int> pendingParent;
+    int nextPendingCase = -1;
     std::vector<int> neighbors;
     void moveAgents();
     void processContacts();
+    void applyPendingCases(int start);
     void checkUntreatedCases();
     void treatNearbyPatients();
     void chooseDirections();

@@ -59,6 +59,47 @@ static void advance(Simulation& sim, int ticks) {
         sim.step();
 }
 
+void testDiscoveryBatch() {
+    // Both runs have exactly the same contacts. The control run shows how
+    // many infections the entire sample produced before the response.
+    Simulation sim({120, 20, 0, 0, 42, 21});
+    for (Agent& agent : sim.agents) {
+        agent.position = {300, 300};
+        agent.velocity = {};
+    }
+    Simulation control = sim;
+    control.settings.discoveryThreshold = 120;
+    advance(sim, 5);
+    require(!sim.discovered() && sim.counts[Infected] == 20, "Early batch discovery");
+    sim.step();
+    advance(control, 6);
+    require(control.counts[Infected] > 21, "Fixture needs simultaneous cases");
+    require(sim.discoveredAt == 6 && sim.counts[Infected] == 21, "Show exact discovery count");
+    sim.step();
+    require(sim.discoveredAt == 6 && sim.counts == control.counts, "Keep simultaneous cases");
+    require(sim.graph.children == control.graph.children, "Keep original parents");
+    require(sim.riskChecks.size() == control.riskChecks.size(), "One risk check per case");
+
+    Simulation manual({5, 0, 0, 0, 42, 2});
+    advance(manual, 59);
+    manual.infect(0);
+    require(!manual.infect(0) && !manual.discovered(), "Repeated click must not count twice");
+    manual.infect(1);
+    require(manual.discoveredAt == 59, "Manual threshold between contact samples");
+    manual.infect(2);
+    require(manual.discoveredAt == 59, "Keep first discovery time");
+    for (int target : {9, 15, 40, 41, 137}) {
+        Simulation run({400, 8, 5, 15, 42, target});
+        while (!run.discovered() && run.tick < 1800) {
+            require(run.counts[Infected] < target, "Late automatic discovery");
+            run.step();
+        }
+        require(run.discoveredAt == run.tick && run.counts[Infected] == target,
+                "Wrong automatic threshold");
+    }
+    std::cout << "Exact threshold, same-sample overflow and manual timing passed\n";
+}
+
 void testDiscovery() {
     Simulation custom({2000, 0, 0, 0, 42, 2000});
     for (int id = 0; id < 1999; ++id)
@@ -182,6 +223,7 @@ void testUntreatedCases() {
 }
 
 int main() {
+    testDiscoveryBatch();
     testDiscovery();
     testDoctorOnlyCare();
     testUntreatedCases();

@@ -44,6 +44,8 @@ Simulation::Simulation(Settings options)
     for (int i = 0; i < seeds; ++i)
         infect(order[immuneCount + i]);
     refreshSearch();
+    if (discovered())
+        chooseDirections();
     for (auto [a, b] : search.pairs)
         groups.join(a, b);
     history.record(counts);
@@ -117,14 +119,31 @@ void Simulation::processContacts() {
             random() % 10 == 0)
             pendingParent[b] = a;
     }
-    // Commit together. A new case cannot pass the token on in the same tick.
-    for (int id = 0; id < settings.population; ++id)
-        if (pendingParent[id] >= 0)
-            infect(id, pendingParent[id]);
+    applyPendingCases(0);
+}
+
+void Simulation::applyPendingCases(int start) {
+    // Show the exact discovery count for one tick. Keep the rest of this
+    // sample's decisions and parents without drawing new random numbers.
+    nextPendingCase = -1;
+    bool alreadyDiscovered = discovered();
+    for (int id = start; id < settings.population; ++id) {
+        if (pendingParent[id] < 0)
+            continue;
+        if (!alreadyDiscovered && discovered()) {
+            nextPendingCase = id;
+            break;
+        }
+        infect(id, pendingParent[id]);
+    }
 }
 
 void Simulation::step() {
     ++tick;
+    if (nextPendingCase >= 0) {
+        applyPendingCases(nextPendingCase);
+        chooseDirections();
+    }
     moveAgents();
     if (tick % 6 == 0) {
         checkUntreatedCases();
