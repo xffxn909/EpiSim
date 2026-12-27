@@ -74,6 +74,7 @@ void Dashboard::update(double seconds) {
         compareSearches();
     if (IsKeyPressed(KEY_N)) {
         draft = sim.settings;
+        editingThreshold = false;
         modal = Modal::Setup;
     }
     if (modal != Modal::None)
@@ -117,6 +118,7 @@ void Dashboard::drawControls() {
         restart(sim.settings);
     if (drawButton({1144, 18, 144, 40}, "New scenario")) {
         draft = sim.settings;
+        editingThreshold = false;
         modal = Modal::Setup;
     }
     drawLine(0, 76, layoutWidth, 76, border);
@@ -145,6 +147,43 @@ void Dashboard::drawControls() {
     shortcut(694, "Esc", "Deselect person", 32);
     if (!IsWindowHidden() && GetTime() > 1)
         drawLabel(to_string(GetFPS()) + " FPS", 932, 776, 16, mint, true, 1);
+}
+
+void Dashboard::drawDiscoveryThreshold() {
+    int immune = draft.population * draft.immunityPercent / 100;
+    int maximum = draft.population - immune;
+    int& threshold = draft.discoveryThreshold;
+    threshold = std::min(threshold, maximum);
+
+    Rectangle input{734, 539, 137, 36};
+    bool hovered = canClick && CheckCollisionPointRec(mouse, input);
+    pointer |= hovered;
+    if (hovered && leftPressed) {
+        editingThreshold = true;
+        thresholdInput.clear();
+    }
+    if (editingThreshold) {
+        for (int key = GetCharPressed(); key != 0; key = GetCharPressed())
+            if (key >= '0' && key <= '9' && thresholdInput.size() < 4)
+                thresholdInput += char(key);
+        if (IsKeyPressed(KEY_BACKSPACE) && !thresholdInput.empty())
+            thresholdInput.pop_back();
+        if ((leftPressed && !hovered) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+            if (!thresholdInput.empty())
+                threshold = std::clamp(std::stoi(thresholdInput), 1, maximum);
+            editingThreshold = false;
+        }
+    }
+
+    if (drawButton({680, 539, 44, 36}, "-") && threshold > 1)
+        --threshold;
+    if (drawButton({881, 539, 44, 36}, "+") && threshold < maximum)
+        ++threshold;
+    drawLabel("Discovery threshold", 388, 531, 19);
+    drawLabel("Click to type 1 to " + formatCount(maximum) + " cases", 388, 557, 16, muted);
+    drawPanel(input, editingThreshold ? mint : hovered ? border : ink);
+    string value = editingThreshold ? thresholdInput + "|" : formatCount(threshold);
+    drawLabel(value, 802, 542, 19, editingThreshold ? ink : mint, true, .5f);
 }
 
 void Dashboard::drawModal() {
@@ -207,7 +246,7 @@ void Dashboard::drawModal() {
     if (drawButton({881, 481, 44, 36}, "+") && draft.seed < 9999)
         ++draft.seed;
     drawLabel(to_string(draft.seed), 802, 484, 19, mint, true, .5f);
-    adjust(5, "Discovery threshold", draft.discoveryThreshold, {1, 5, 10, 15, 20, 30, 40}, " cases");
+    drawDiscoveryThreshold();
     if (drawButton({388, 608, 214, 48}, "Defaults"))
         draft = Settings{};
     if (drawButton({615, 608, 310, 48}, "Start simulation", false, true)) {

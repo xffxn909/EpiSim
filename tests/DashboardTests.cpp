@@ -44,11 +44,35 @@ int main() {
     click(1200, 35);
     require(dashboard.modal == Modal::Setup, "Setup");
     render("setup.png");
-    click(900, 270);
+    click(900, 552);
+    require(dashboard.draft.discoveryThreshold == 41, "Increase past 40");
     click(690, 552);
+    require(dashboard.draft.discoveryThreshold == 40, "Decrease by one");
+    auto enterThreshold = [&](const char* digits) {
+        click(802, 552);
+        require(dashboard.editingThreshold && dashboard.thresholdInput.empty(), "Select threshold");
+        dashboard.thresholdInput = digits;
+    };
+    enterThreshold("9999");
+    click(600, 510);
+    require(dashboard.draft.discoveryThreshold == 340, "Exclude immune people from maximum");
+    click(900, 552);
+    require(dashboard.draft.discoveryThreshold == 340, "Upper bound");
+    click(900, 438);
+    require(dashboard.draft.discoveryThreshold == 320, "Recheck after immunity change");
+    click(690, 270);
+    require(dashboard.draft.discoveryThreshold == 160, "Recheck after population change");
+    enterThreshold("0");
+    click(690, 552);
+    require(dashboard.draft.discoveryThreshold == 1, "Lower bound");
+    click(480, 626);
+    require(dashboard.draft.discoveryThreshold == 40, "Restore default");
+    click(900, 270);
+    enterThreshold("137");
+    render("threshold.png");
     click(800, 626);
     require(dashboard.sim.settings.population == 600 && !dashboard.paused, "New scenario");
-    require(dashboard.sim.settings.discoveryThreshold == 30 && !dashboard.sim.discovered(),
+    require(dashboard.sim.settings.discoveryThreshold == 137 && !dashboard.sim.discovered(),
             "Threshold control");
     int id = 0;
     while (dashboard.sim.agents.at(id).health != Healthy)

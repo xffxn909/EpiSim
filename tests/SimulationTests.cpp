@@ -60,6 +60,13 @@ static void advance(Simulation& sim, int ticks) {
 }
 
 void testDiscovery() {
+    Simulation custom({2000, 0, 0, 0, 42, 2000});
+    for (int id = 0; id < 1999; ++id)
+        custom.infect(id);
+    require(!custom.discovered(), "Wait until the configured threshold");
+    custom.infect(1999);
+    require(custom.discovered(), "Discovery at 2000 active cases");
+
     Simulation sim({4, 0, 1, 0, 42, 2});
     auto& people = sim.agents;
     for (int id = 0; id < 4; ++id) {
