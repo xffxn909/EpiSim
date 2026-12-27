@@ -45,8 +45,11 @@ int main() {
     require(dashboard.modal == Modal::Setup, "Setup");
     render("setup.png");
     click(900, 270);
+    click(690, 552);
     click(800, 626);
     require(dashboard.sim.settings.population == 600 && !dashboard.paused, "New scenario");
+    require(dashboard.sim.settings.discoveryThreshold == 30 && !dashboard.sim.discovered(),
+            "Threshold control");
     int id = 0;
     while (dashboard.sim.agents.at(id).health != Healthy)
         ++id;
@@ -87,7 +90,13 @@ int main() {
     for (int i = 0; i < 720; ++i)
         dashboard.sim.step();
     dashboard.paused = true;
+    require(dashboard.sim.discovered(), "Default discovery");
     render("field.png");
+    dashboard.selected = 0;
+    dashboard.tab = 2;
+    render("doctor.png");
+    dashboard.selected = -1;
+    dashboard.tab = 0;
     click(510, 100);
     require(dashboard.cells, "Cells");
     click(327, 102);
@@ -100,13 +109,13 @@ int main() {
     require(dashboard.view.zoom == 4 && projected.x == anchor.x && projected.y == anchor.y,
             "Cursor anchor and upper zoom limit");
     dashboard.view.pan({-10000, 10000});
-    require(dashboard.view.offset.x == -3*field.width && dashboard.view.offset.y == 0, "Pan bounds");
+    require(dashboard.view.offset.x == -3 * field.width && dashboard.view.offset.y == 0, "Pan bounds");
     dashboard.view.pan({1250, -750});
     int visible = -1;
     for (int i = 0; i < dashboard.sim.settings.population; ++i) {
         Point position = dashboard.sim.agents[i].position;
         auto point = dashboard.view.toDashboard({field.x + position.x, field.y + position.y});
-        if (CheckCollisionPointRec(point, {140,230,680,360})) {
+        if (CheckCollisionPointRec(point, {140, 230, 680, 360})) {
             visible = i;
             click(point.x, point.y);
             break;
@@ -115,8 +124,9 @@ int main() {
     require(visible >= 0 && dashboard.selected == visible, "Pick a person after zoom and pan");
     render("zoom.png");
     click(400, 102);
-    require(dashboard.view.zoom == 1 && dashboard.view.offset.x == 0 &&
-            dashboard.view.offset.y == 0 && dashboard.sim.tick == 720, "Reset view without restarting");
+    require(dashboard.view.zoom == 1 && dashboard.view.offset.x == 0 && dashboard.view.offset.y == 0 &&
+                dashboard.sim.tick == 720,
+            "Reset view without restarting");
     dashboard.tab = 2;
     dashboard.selected = 0;
     for (int i = 0; i < dashboard.sim.settings.population; ++i)
@@ -144,6 +154,14 @@ int main() {
     }
     require(dashboard.sim.tick == 780 && distanceSquared(start, dashboard.sim.agents[0].position) > 0,
             "Motion");
+    for (int i = 0; i < 1800; ++i)
+        dashboard.sim.step();
+    dashboard.tab = 0;
+    render("outcomes.png");
+    dashboard.compareSearches();
+    require(dashboard.indexed.pairs == dashboard.exhaustive.pairs, "Comparison after deaths");
+    dashboard.restart(Settings{});
+    require(!dashboard.sim.discovered() && dashboard.sim.counts[Dead] == 0, "Restart clears response");
     dashboard.unloadFonts();
     CloseWindow();
     std::cout << "Controls, resize and 60 animation frames passed\n";

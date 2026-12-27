@@ -27,7 +27,7 @@ void testSpatialSearch() {
 }
 
 void testMotionAndEvents() {
-    Simulation sim({2, 0, 1, 0, 1});
+    Simulation sim({2, 0, 1, 0, 1, 1});
     auto& agent = sim.agents[1];
     agent.position = {8.1f, 200.f};
     agent.velocity = {-42, 0};
@@ -38,8 +38,12 @@ void testMotionAndEvents() {
     require(agent.velocity.x > 0 && agent.trail[0].x == 8.1f, "Trail lost the bounce");
     for (int i = 1; i < 481; ++i)
         sim.step();
+    require(sim.assisted == 0 && agent.health == Infected, "No remote treatment");
+    sim.agents[0].position = agent.position;
+    for (int i = 0; i < 12; ++i)
+        sim.step();
     require(sim.assisted == 1 && agent.health == Recovered, "Doctor did not help");
-    require(sim.recoveries.empty() && sim.requests.empty(), "Expired entry still visible");
+    require(sim.riskChecks.empty() && agent.treatedBy == 0, "Expired entry still visible");
     for (int bits = 0; bits < 256; ++bits) {
         agent.traits = static_cast<std::uint8_t>(bits);
         int decoded = agent.isDoctor() + 2 * agent.speedLevel() + 8 * agent.movementStyle() +
@@ -50,7 +54,130 @@ void testMotionAndEvents() {
     std::cout << "Trail, event cleanup and all 256 trait bytes passed\n";
 }
 
+static void advance(Simulation& sim, int ticks) {
+    for (int i = 0; i < ticks; ++i)
+        sim.step();
+}
+
+void testDiscovery() {
+    Simulation sim({4, 0, 1, 0, 42, 2});
+    auto& people = sim.agents;
+    for (int id = 0; id < 4; ++id) {
+        people[id].position = {100.f + id * 45.f, 100};
+        people[id].velocity = {0, 25};
+    }
+    sim.infect(1);
+    advance(sim, 6);
+    require(!sim.discovered() && people[0].target < 0 && people[2].target < 0, "Early response");
+    people[3].position = {500, 400};
+    sim.infect(3);
+    require(sim.discoveredAt == 6, "Manual discovery");
+    advance(sim, 6);
+    require(people[0].target == 1 && people[0].velocity.x > 0, "Doctor must approach");
+    require(people[1].target == 0 && people[1].velocity.x < 0, "Patient must approach");
+    require(people[2].target == 1 && people[2].velocity.x > 0, "Resident must move away");
+    require(people[3].target < 0, "No distant target");
+    advance(sim, 60);
+    require(sim.counts[Recovered] == 1 && sim.discoveredAt == 6, "Discovery stays active");
+    Simulation early({2, 0, 1, 0, 42, 2});
+    early.infect(1);
+    early.agents[0].position = early.agents[1].position;
+    advance(early, 6);
+    require(early.assisted == 0, "No treatment before discovery");
+
+    Simulation boundary({2, 0, 1, 0, 42, 1});
+    Agent& doctor = boundary.agents[0];
+    Agent& patient = boundary.agents[1];
+    doctor.velocity = patient.velocity = {};
+    doctor.position = {100, 100};
+    patient.position = {100 + Simulation::careRadius, 100};
+    boundary.infect(1);
+    advance(boundary, 6);
+    require(doctor.target == 1 && patient.target == 0, "Include exactly the search radius");
+    patient.position = {115, 115};
+    advance(boundary, 6);
+    require(patient.health == Infected, "No treatment in corners of contact square");
+    patient.position = {100 + ContactSearch::radius, 100};
+    advance(boundary, 6);
+    require(patient.treatedBy == 0 && doctor.target < 0 && boundary.riskChecks.empty(),
+            "Contact boundary and target cleanup");
+
+    Simulation corner({3, 0, 1, 0, 42, 1});
+    for (auto& agent : corner.agents)
+        agent.velocity = {};
+    corner.agents[0].position = {100, 100};
+    corner.agents[1].position = {200, 200};
+    corner.agents[2].position = {240, 240};
+    corner.infect(1);
+    advance(corner, 6);
+    for (auto& agent : corner.agents)
+        require(agent.target == -1, "Square corners lie outside search circles");
+    std::cout << "Discovery, pursuit, avoidance and circular range passed\n";
+}
+
+void testDoctorOnlyCare() {
+    Simulation sim({3, 0, 2, 0, 42, 1});
+    for (auto& agent : sim.agents) {
+        agent.position = {100, 100};
+        agent.velocity = {};
+    }
+    sim.infect(0);
+    sim.infect(2);
+    sim.agents[0].traits &= ~traitMask::priority;
+    sim.agents[2].traits |= traitMask::priority;
+    require(sim.availableDoctors() == 1, "Infected doctors cannot treat");
+    advance(sim, 6);
+    require(sim.agents[2].treatedBy == 1 && sim.agents[0].health == Infected, "Local priority");
+    advance(sim, 6);
+    require(sim.agents[0].treatedBy == 1 && sim.availableDoctors() == 2, "Doctor needs another doctor");
+    advance(sim, Simulation::riskInterval);
+    require(sim.counts[Recovered] == 2 && sim.counts[Dead] == 0, "Ignore obsolete checks");
+
+    Simulation alone({1, 1, 1, 0, 42, 1});
+    advance(alone, 1800);
+    require(alone.assisted == 0, "No self treatment");
+    std::cout << "Doctor eligibility, local priority and permanent recovery passed\n";
+}
+
+void testUntreatedCases() {
+    Simulation sim({24, 24, 0, 0, 42, 10});
+    require(sim.discoveredAt == 0, "Starting cases count toward discovery");
+    advance(sim, Simulation::riskInterval - 1);
+    require(sim.counts[Infected] == 24, "Early death");
+    advance(sim, 1);
+    require(sim.counts[Dead] > 0 && sim.counts[Infected] > 0, "Risk check outcomes");
+    int id = 0;
+    while (sim.agents.at(id).health != Dead)
+        ++id;
+    const Agent& dead = sim.agents[id];
+    Point resting = dead.position;
+    require(!sim.infect(id) && dead.diedAt == sim.tick, "Death is final");
+    advance(sim, 1200);
+    require(distanceSquared(resting, dead.position) == 0 && dead.target < 0, "Dead person moved");
+    require(sim.counts[Recovered] == 0 && sim.counts[Infected] + sim.counts[Dead] == 24,
+            "Zero doctors means zero recoveries");
+    int living = sim.counts[Infected];
+    for (auto& agent : sim.agents)
+        agent.position = resting;
+    sim.refreshSearch();
+    checkSearches(sim.agents);
+    require(int(sim.search.pairs.size()) == living * (living - 1) / 2, "Only living contacts");
+    Simulation history({2, 0, 0, 0, 42, 1});
+    history.infect(0);
+    history.infect(1, 0);
+    history.agents[1].position = history.agents[0].position;
+    advance(history, 6);
+    advance(history, 60 * Simulation::riskInterval);
+    require(history.counts[Dead] == 2 && history.search.pairs.empty(), "No living agents left");
+    require(history.groups.count == 1 && history.graph.generation(1, 0) == 1,
+            "Deaths must preserve contact and transmission history");
+    std::cout << "Untreated cases, death and exclusion from searches passed\n";
+}
+
 int main() {
+    testDiscovery();
+    testDoctorOnlyCare();
+    testUntreatedCases();
     testMotionAndEvents();
     testSpatialSearch();
     testStructures();

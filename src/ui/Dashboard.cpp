@@ -71,7 +71,7 @@ void Dashboard::drawTrend() {
     const auto& history = sim.history;
     for (int i = 0; i < 4; ++i)
         drawLine(965, 450.f + i * 33, 1288, 450.f + i * 33, border);
-    for (int state = 0; state < 4; ++state) {
+    for (int state = 0; state <= Dead; ++state) {
         Vector2 previous{};
         for (int i = 0; i < history.size; ++i) {
             Vector2 p{965 + 323.f * i / (history.capacity - 1),
@@ -131,6 +131,15 @@ void Dashboard::drawInspector() {
     row(583, "Generation (BFS)", agent.infectedAt < 0 ? "-" : to_string(generation));
     row(623, "Direct infections", to_string(sim.graph.children[selected].size()));
     row(663, "Direct and indirect (DFS)", to_string(descendants));
+    if (agent.health == Dead)
+        row(703, "Died at", formatSimulationTime(agent.diedAt));
+    else if (agent.target >= 0) {
+        string action = agent.health == Infected ? "Seeking doctor"
+                        : agent.canTreat()       ? "Seeking patient"
+                                                 : "Avoiding";
+        row(703, action, "#" + to_string(agent.target + 1));
+    } else if (agent.treatedBy >= 0)
+        row(703, "Treated by", "Doctor #" + to_string(agent.treatedBy + 1));
     if (agent.health == Healthy) {
         if (drawButton({964, 744, 324, 48}, "Infect this person", false, true))
             sim.infect(selected);
@@ -151,12 +160,15 @@ void Dashboard::drawStructures() {
     row(277, "People in largest group", formatCount(sim.groups.largest));
     row(314, "Pairs at last check", formatCount(int(sim.search.pairs.size())));
     drawLine(964, 359, 1288, 359, border);
-    drawLabel("Event queues", 964, 378, 22, paper, true);
-    row(426, "Recovery heap entries", formatCount(sim.recoveries.size()));
-    row(463, "Next event",
-        sim.recoveries.empty() ? "-" : formatSimulationTime(sim.recoveries.top().due));
-    row(500, "Next request", sim.requests.empty() ? "-" : "#" + to_string(sim.requests.top().id + 1));
-    row(537, "Assignments", formatCount(sim.assisted));
+    drawLabel("Care and outcomes", 964, 378, 22, paper, true);
+    row(426, "Risk checks in heap", formatCount(sim.riskChecks.size()));
+    row(463, "Next risk check",
+        sim.riskChecks.empty() ? "-" : formatSimulationTime(sim.riskChecks.top().due));
+    row(500, "Last treatment",
+        sim.lastPatient < 0
+            ? "-"
+            : "#" + to_string(sim.lastDoctor + 1) + " helped #" + to_string(sim.lastPatient + 1));
+    row(537, "Treated by doctors", formatCount(sim.assisted));
     drawLine(964, 580, 1288, 580, border);
     drawLabel("Contact search", 964, 602, 22, paper, true);
     bool useTree = drawButton({964, 652, 156, 40}, "Quadtree", !sim.bruteForce);
@@ -183,21 +195,23 @@ void Dashboard::drawSidebar() {
     if (tab == 1)
         return drawStructures();
     drawLabel(formatCount(sim.settings.population), 964, 143, 36, paper, true);
-    drawLabel("agents", 1288, 159, 18, muted, false, 1);
+    drawLabel("total people", 1288, 159, 18, muted, false, 1);
     float start = 964;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i <= Dead; ++i) {
         float fraction = float(sim.counts[i]) / sim.settings.population;
         float width = fraction * 324;
         if (width > 0)
             DrawRectangleRec({start, 198, width, 7}, palette[i]);
         start += width;
-        float y = 223.f + i * 33;
+        float y = 211.f + i * 29;
         drawHealthMarker({973, y + 11}, Health(i), 5);
         drawLabel(names[i], 990, y, 18);
         drawLabel(formatCount(sim.counts[i]), 1196, y, 18, paper, true, 1);
         drawLabel(formatDecimal(100 * fraction) + "%", 1288, y, 16, muted, false, 1);
     }
-    drawLabel(to_string(sim.settings.doctors) + " doctors in population", 964, 361, 17, violet);
+    drawLabel(to_string(sim.availableDoctors()) + " of " + to_string(sim.settings.doctors) +
+                  " doctors fit to treat",
+              964, 361, 17, violet);
     drawLine(964, 393, 1288, 393, border);
     drawTrend();
     drawLine(964, 592, 1288, 592, border);
@@ -234,7 +248,8 @@ void Dashboard::draw(Vector2 cursor, bool leftClick, bool rightClick) {
         drawModal();
     }
     EndMode2D();
-    SetMouseCursor(panning ? MOUSE_CURSOR_RESIZE_ALL :
-                   pointer ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
+    SetMouseCursor(panning   ? MOUSE_CURSOR_RESIZE_ALL
+                   : pointer ? MOUSE_CURSOR_POINTING_HAND
+                             : MOUSE_CURSOR_DEFAULT);
 }
 } // namespace epi

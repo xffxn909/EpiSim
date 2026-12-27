@@ -6,7 +6,8 @@ void PointQuadtree::rebuild(const std::vector<Agent>& population) {
     nodes.push_back({{0, 0, fieldWidth, fieldHeight}});
     nextId.resize(population.size());
     for (int id = 0; id < int(population.size()); ++id)
-        insert(0, id, 0, population);
+        if (population[id].health != Dead)
+            insert(0, id, 0, population);
 }
 
 void PointQuadtree::insert(int nodeId, int id, int depth, const std::vector<Agent>& population) {

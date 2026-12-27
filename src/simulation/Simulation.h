@@ -12,11 +12,12 @@ struct Settings {
     int doctors = 5;
     int immunityPercent = 15;
     unsigned seed = 42;
+    int discoveryThreshold = 40;
 };
 
-struct Recovery {
+struct RiskCheck {
     int due, id;
-    bool before(Recovery other) const { return due < other.due; }
+    bool before(RiskCheck other) const { return due < other.due; }
 };
 
 struct Request {
@@ -46,28 +47,31 @@ struct PopulationHistory {
 class Simulation {
     std::mt19937 random;
     std::vector<int> pendingParent;
-    int doctorCursor = 0, doctorCredit = 0;
+    std::vector<int> neighbors;
     void moveAgents();
     void processContacts();
-    void finishRecoveries();
-    void scheduleDoctorTurns();
-    void discardExpiredEntries();
-    void dispatchNextDoctor();
+    void checkUntreatedCases();
+    void treatNearbyPatients();
+    void chooseDirections();
 
   public:
+    static constexpr float careRadius = 120, avoidanceRadius = 50;
+    static constexpr int riskInterval = 15 * ticksPerSecond;
     Settings settings;
+    int discoveredAt = -1;
     int tick = 0, assisted = 0, lastDoctor = -1, lastPatient = -1;
     bool bruteForce = false;
     std::vector<Agent> agents;
     ContactSearch search;
     ContactGroups groups;
     TransmissionGraph graph;
-    BinaryHeap<Recovery> recoveries;
-    BinaryHeap<Request> requests;
+    BinaryHeap<RiskCheck> riskChecks;
     PopulationHistory history;
     Counts counts{};
 
     explicit Simulation(Settings options = {});
+    bool discovered() const { return discoveredAt >= 0; }
+    int availableDoctors() const;
     void step();
     bool infect(int id, int source = -1);
     void refreshSearch();

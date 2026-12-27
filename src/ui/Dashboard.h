@@ -11,8 +11,9 @@ constexpr Rectangle field{32, 128, fieldWidth, fieldHeight};
 constexpr Color ink{13, 19, 27, 255}, panel{20, 29, 40, 255}, border{48, 63, 78, 255};
 constexpr Color paper{233, 241, 247, 255}, muted{157, 178, 196, 255}, mint{111, 231, 197, 255};
 constexpr Color coral{255, 109, 100, 255}, violet{190, 156, 255, 255};
-constexpr Color palette[] = {mint, coral, {105, 176, 255, 255}, {255, 205, 100, 255}};
-constexpr const char* names[] = {"Healthy", "Infected", "Recovered", "Immune"};
+constexpr Color palette[] = {
+    mint, coral, {105, 176, 255, 255}, {255, 205, 100, 255}, {155, 166, 182, 255}};
+constexpr const char* names[] = {"Healthy", "Infected", "Recovered", "Immune", "Dead"};
 constexpr float speeds[] = {0.25f, 0.5f, 1, 2, 4};
 enum class Modal { None, Setup, Compare };
 

@@ -9,6 +9,7 @@ add_library(epi_core
     src/structures/PointQuadtree.cpp
     src/simulation/ContactSearch.cpp
     src/simulation/Simulation.cpp
+    src/simulation/Response.cpp
 )
 target_include_directories(epi_core PUBLIC src)
 

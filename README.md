@@ -12,11 +12,23 @@ Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses 
 
 1. Pause with **Space**. Toggle **Quadtree** to see the active subdivisions.
 2. Click a coral ring. **Person details** shows the person's traits, who infected them and how many people were infected directly or indirectly. White arrows show immediate history at current positions. **All links** adds the remaining history.
-3. Select **Contacts** for cumulative contact groups and the heap queues. Press **C** to compare the exact contact lists and time each search.
+3. Select **Contacts** for cumulative contact groups and treatment history. Press **C** to compare the exact contact lists and time each search.
 4. Open **New scenario**, set 2,000 agents and compare again. The timing includes building the tree and ordering results. Fewer distance checks do not always mean a faster search.
 5. For a fully healthy start, choose zero initial cases and zero immunity. Right-click a healthy dot to start a chain. Restart repeats the initial setup with the same seed.
 
 ![Agent inspector with Quadtree cells and directed links](docs/agent.png)
+
+## Discovery and treatment
+
+The header shows progress toward the **Discovery threshold** in **New scenario**. By default, the response starts when 40 people are infected at the same time. It stays on until restart. Starting cases and manual infections count too.
+
+- Select a violet doctor or an infected person. The violet circle shows their 120-unit search range. Each moves toward the nearest eligible person in range. The connecting line shows the current target.
+- Healthy residents move away from the nearest case inside a 50-unit coral circle. Doctors prioritize care. Immune and recovered residents keep moving normally.
+- The small white circle marks the 17-unit contact range. Only a living, uninfected doctor can treat someone here. Each can treat one patient per contact sample. An infected doctor needs another doctor.
+- Every 15 simulated seconds since infection, each untreated person has a one-in-four chance of dying. Surviving means staying infected. This rule applies even before discovery.
+- A gray X marks a death. Click it to inspect the person's history. Dead people remain in the original population total and historical records. They stop moving and leave both contact searches.
+
+![A doctor seeking a patient within the violet circle](docs/doctor.png)
 
 ## Controls
 
@@ -36,7 +48,7 @@ Extract the Windows x64 ZIP from Releases and open **EpiSim.exe**. The app uses 
 | Close a dialog or clear selection | Esc |
 | Choose playback rate | 0.25x through 4x below the field |
 
-Low motion removes trails, temporary pulses and brief event lines. A violet cross marks a doctor. Its small colored marker shows health. Doctors are included in the state totals. A violet line briefly shows a remote assistance assignment.
+Low motion removes trails, temporary pulses and brief event lines. A violet cross marks a doctor. Its small colored marker shows health. Doctors are included in the state totals. Blue squares mark people treated by doctors. A brief violet line shows the latest treatment.
 
 ## Build from source
 
@@ -51,7 +63,7 @@ ctest --test-dir build -C Release --output-on-failure
 .\build\Release\EpiSim.exe
 ```
 
-For a graphics check run **ui_checks.exe** in the Release folder. It opens a hidden rendering window, exercises controls and writes six PNGs. Use an empty working folder for these screenshots. Single-configuration generators place executables directly under build.
+For a graphics check run **ui_checks.exe** in the Release folder. It opens a hidden rendering window, exercises controls and writes PNG snapshots. Use an empty working folder for these screenshots. Single-configuration generators place executables directly under build.
 
 For a headless test configure with `cmake -S . -B core-build -DEPISIM_DESKTOP=OFF` and use that folder for build and CTest. This skips raylib entirely.
 
@@ -61,6 +73,7 @@ For a headless test configure with `cmake -S . -B core-build -DEPISIM_DESKTOP=OF
 |---|---|
 | [main.cpp](src/main.cpp) | Window, input and frame loop |
 | [Simulation.cpp](src/simulation/Simulation.cpp) | Start at step() to follow one tick |
+| [Response.cpp](src/simulation/Response.cpp) | Circular searches, movement, local treatment and deaths |
 | [Agent.h](src/simulation/Agent.h) | Byte masks and changing state |
 | [ContactSearch.cpp](src/simulation/ContactSearch.cpp) | Two ways to produce the same pairs |
 | [structures](src/structures) | Quadtree, heap, graph and Union-Find |

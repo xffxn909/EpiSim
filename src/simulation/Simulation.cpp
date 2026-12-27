@@ -7,7 +7,8 @@
 namespace epi {
 static int checkedPopulation(Settings s) {
     if (s.population < 1 || s.population > 2000 || s.doctors < 0 || s.doctors > s.population ||
-        s.immunityPercent < 0 || s.immunityPercent > 100 || s.initialCases < 0)
+        s.immunityPercent < 0 || s.immunityPercent > 100 || s.initialCases < 0 ||
+        s.discoveryThreshold < 1)
         throw std::invalid_argument("Invalid scenario settings");
     return s.population;
 }
@@ -51,7 +52,7 @@ Simulation::Simulation(Settings options)
 void Simulation::refreshSearch() {
     search.run(agents, bruteForce);
     if (bruteForce)
-        search.tree.rebuild(agents); // Keep the optional overlay available.
+        search.tree.rebuild(agents); // Steering and the cell overlay use the same tree.
 }
 
 bool Simulation::infect(int id, int source) {
@@ -63,14 +64,16 @@ bool Simulation::infect(int id, int source) {
     if (agent.health != Healthy)
         return false;
     agent.health = Infected;
+    agent.target = -1;
     agent.parent = source;
     agent.infectedAt = tick;
     --counts[Healthy];
     ++counts[Infected];
     if (source >= 0)
         graph.children[source].push_back(id);
-    recoveries.push({tick + 18 * ticksPerSecond, id});
-    requests.push({agent.hasPriority() ? 2 : 1, tick, id});
+    riskChecks.push({tick + riskInterval, id});
+    if (!discovered() && counts[Infected] >= settings.discoveryThreshold)
+        discoveredAt = tick;
     return true;
 }
 
@@ -85,13 +88,15 @@ static void advanceAxis(float& coordinate, float& velocity, float limit) {
 void Simulation::moveAgents() {
     for (int id = 0; id < settings.population; ++id) {
         Agent& agent = agents[id];
+        if (agent.health == Dead)
+            continue;
         if ((tick - 1) % 4 == 0) {
             auto& trail = agent.trail;
             std::copy_backward(trail.begin(), trail.end() - 1, trail.end());
             trail.front() = agent.position;
         }
         // Four turning styles. Stagger the updates to keep paths continuous.
-        if ((tick + id) % 30 == 0) {
+        if (agent.target < 0 && (tick + id) % 30 == 0) {
             float turn = (int(random() % 201) - 100) * 0.001f * agent.movementStyle();
             float c = std::cos(turn), s = std::sin(turn);
             Point v = agent.velocity;
@@ -103,7 +108,6 @@ void Simulation::moveAgents() {
 }
 
 void Simulation::processContacts() {
-    refreshSearch();
     std::fill(pendingParent.begin(), pendingParent.end(), -1);
     for (auto [a, b] : search.pairs) {
         groups.join(a, b);
@@ -119,55 +123,18 @@ void Simulation::processContacts() {
             infect(id, pendingParent[id]);
 }
 
-void Simulation::finishRecoveries() {
-    while (!recoveries.empty() && recoveries.top().due <= tick) {
-        Agent& agent = agents[recoveries.pop().id];
-        if (agent.health != Infected)
-            continue; // An earlier assistance event won.
-        agent.health = Recovered;
-        --counts[Infected];
-        ++counts[Recovered];
-    }
-    discardExpiredEntries();
-}
-
-void Simulation::discardExpiredEntries() {
-    while (!requests.empty() && agents[requests.top().id].health != Infected)
-        requests.pop();
-    while (!recoveries.empty() && agents[recoveries.top().id].health != Infected)
-        recoveries.pop();
-}
-
-void Simulation::scheduleDoctorTurns() {
-    // Distribute turns across a six-second cycle. Assistance is remote.
-    int doctors = settings.doctors;
-    doctorCredit += doctors;
-    while (doctorCredit >= 6 * ticksPerSecond) {
-        doctorCredit -= 6 * ticksPerSecond;
-        dispatchNextDoctor();
-    }
-}
-
-void Simulation::dispatchNextDoctor() {
-    int doctor = doctorCursor++ % settings.doctors;
-    if (agents[doctor].health == Infected || requests.empty())
-        return;
-    int patient = requests.pop().id;
-    agents[patient].helpedAt = tick;
-    recoveries.push({tick + 2 * ticksPerSecond, patient});
-    lastDoctor = doctor;
-    lastPatient = patient;
-    discardExpiredEntries();
-    ++assisted;
-}
-
 void Simulation::step() {
     ++tick;
     moveAgents();
-    finishRecoveries();
-    if (tick % 6 == 0)
+    if (tick % 6 == 0) {
+        checkUntreatedCases();
+        refreshSearch();
+        if (discovered() && counts[Infected] > 0)
+            treatNearbyPatients();
         processContacts();
-    scheduleDoctorTurns();
+        if (discovered())
+            chooseDirections();
+    }
     if (tick % 30 == 0)
         history.record(counts);
 }

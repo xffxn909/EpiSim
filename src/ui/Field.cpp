@@ -22,6 +22,10 @@ void drawHealthMarker(Vector2 p, Health state, float size) {
     case Recovered:
         DrawRectangleV({p.x - size, p.y - size}, {size * 2, size * 2}, color);
         break;
+    case Dead:
+        drawLine(p.x - size, p.y - size, p.x + size, p.y + size, color, 1.8f);
+        drawLine(p.x - size, p.y + size, p.x + size, p.y - size, color, 1.8f);
+        break;
     case Immune:
         DrawPoly(p, 4, size * 1.5f, 0, color);
         break;
@@ -120,7 +124,12 @@ void Dashboard::drawHistoryLinks() {
 
 void Dashboard::drawParticles() {
     float radius = sim.settings.population >= 1000 ? 2.7f : 4.0f;
+    for (const auto& agent : sim.agents)
+        if (agent.health == Dead)
+            drawHealthMarker(agentScreenPosition(agent), Dead, radius);
     for (const auto& agent : sim.agents) {
+        if (agent.health == Dead)
+            continue;
         Vector2 p = agentScreenPosition(agent);
         if (trails && !reduced) {
             for (int i = 0; i < 4; ++i) {
@@ -132,12 +141,15 @@ void Dashboard::drawParticles() {
             }
         }
         drawHealthMarker(p, agent.health, radius);
-        if (!reduced && agent.infectedAt >= 0 && sim.tick - agent.infectedAt < 36) {
-            float t = (sim.tick - agent.infectedAt) / 36.f;
-            DrawRing(p, 6 + t * 12, 7.5f + t * 12, 0, 360, 32, Fade(coral, 1 - t));
+        int eventTick = agent.health == Recovered ? agent.helpedAt : agent.infectedAt;
+        if (!reduced && eventTick >= 0 && sim.tick - eventTick < 36) {
+            float t = (sim.tick - eventTick) / 36.f;
+            DrawRing(p, 6 + t * 12, 7.5f + t * 12, 0, 360, 32, Fade(palette[agent.health], 1 - t));
         }
     }
     for (int i = 0; i < sim.settings.doctors; ++i) {
+        if (sim.agents[i].health == Dead)
+            continue;
         Vector2 p = agentScreenPosition(sim.agents[i]);
         drawDoctorBadge(p);
         drawHealthMarker({p.x + 6, p.y + 6}, sim.agents[i].health, 2.8f);
@@ -152,10 +164,24 @@ void Dashboard::drawSelection(int hovered) {
         if (!CheckCollisionPointRec(p, field))
             continue;
         float ring = 10 * view.zoom;
-        DrawRing(p, ring, ring+1.5f, 0, 360, 48, paper);
+        DrawRing(p, ring, ring + 1.5f, 0, 360, 48, paper);
         if (id == selected) {
-            float range = ContactSearch::radius * view.zoom;
-            DrawRing(p, range-.5f, range+.5f, 0, 360, 64, Fade(paper, .5f));
+            const auto& agent = sim.agents[id];
+            if (agent.health != Dead) {
+                float range = ContactSearch::radius * view.zoom;
+                DrawRing(p, range - .5f, range + .5f, 0, 360, 64, Fade(paper, .5f));
+            }
+            bool avoid = agent.health == Healthy && !agent.isDoctor();
+            if (sim.discovered() && (agent.canTreat() || agent.health == Infected || avoid)) {
+                float radius =
+                    (avoid ? Simulation::avoidanceRadius : Simulation::careRadius) * view.zoom;
+                Color color = avoid ? coral : violet;
+                DrawRing(p, radius - .8f, radius + .8f, 0, 360, 128, Fade(color, .65f));
+                if (agent.target >= 0) {
+                    auto target = view.toDashboard(agentScreenPosition(sim.agents[agent.target]));
+                    DrawLineEx(p, target, 2, color);
+                }
+            }
             float x = std::clamp(p.x + ring + 2, field.x + 2, field.x + field.width - 68);
             float y = std::min(field.y + field.height - 26, p.y - ring - 22);
             if (y < field.y + 2)
@@ -168,10 +194,10 @@ void Dashboard::drawSelection(int hovered) {
 
 void Dashboard::drawLegend() {
     float x = 44;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i <= Dead; ++i) {
         drawHealthMarker({x, 731}, Health(i), 5);
         drawLabel(names[i], x + 14, 719, 17, muted);
-        x += 128;
+        x += i == Recovered ? 115 : 98;
     }
     drawDoctorBadge({x, 731});
     drawLabel("Doctor", x + 15, 719, 17, muted);

@@ -97,9 +97,12 @@ void Dashboard::drawControls() {
         DrawCircleV({39.f + (i % 2) * 14, 30.f + (i / 2) * 14}, i == 3 ? 4.5f : 6, mark[i]);
     drawLabel("EpiSim", 74, 13, 34, paper, true);
     drawLine(207, 24, 207, 52, border);
-    drawLabel("Population lab", 228, 24, 19, muted);
-    drawLabel(view.zoom > 1 ? "Shift + drag to pan" : "Seed " + to_string(sim.settings.seed),
-              396, 27, 16, muted);
+    string statusText = sim.discovered() ? "Discovered " + formatSimulationTime(sim.discoveredAt)
+                                         : "Discovery " + to_string(sim.counts[Infected]) + " / " +
+                                               to_string(sim.settings.discoveryThreshold);
+    drawLabel(statusText, 222, 26, 17, sim.discovered() ? violet : muted, true);
+    drawLabel(view.zoom > 1 ? "Shift + drag to pan" : "Seed " + to_string(sim.settings.seed), 410, 27,
+              16, muted);
     Color status = paused || !canClick ? palette[Immune] : mint;
     DrawCircleV({587, 38}, 4, status);
     drawLabel(paused || !canClick ? "PAUSED" : "LIVE", 600, 28, 15, status, true);
@@ -184,7 +187,7 @@ void Dashboard::drawModal() {
     drawLabel("Choose a starting population. Reuse a seed to replay a run.", 388, 202, 17, muted);
     auto adjust = [&](int i, string label, int& value, std::initializer_list<int> choices,
                       string suffix = "") {
-        float y = 255.f + i * 62;
+        float y = 249.f + i * 58;
         drawLabel(label, 388, y + 3, 19, paper);
         auto current = std::find(choices.begin(), choices.end(), value);
         if (drawButton({680, y, 44, 36}, "-") && current != choices.begin())
@@ -198,12 +201,13 @@ void Dashboard::drawModal() {
     adjust(1, "Initial cases", draft.initialCases, {0, 1, 2, 4, 8, 12, 20, 40});
     adjust(2, "Doctors", draft.doctors, {0, 1, 2, 5, 10, 15, 20});
     adjust(3, "Immune at start", draft.immunityPercent, {0, 5, 10, 15, 20, 30, 40, 50, 60}, "%");
-    drawLabel("Random seed", 388, 506, 19);
-    if (drawButton({680, 503, 44, 36}, "-") && draft.seed > 1)
+    drawLabel("Random seed", 388, 484, 19);
+    if (drawButton({680, 481, 44, 36}, "-") && draft.seed > 1)
         --draft.seed;
-    if (drawButton({881, 503, 44, 36}, "+") && draft.seed < 9999)
+    if (drawButton({881, 481, 44, 36}, "+") && draft.seed < 9999)
         ++draft.seed;
-    drawLabel(to_string(draft.seed), 802, 506, 19, mint, true, .5f);
+    drawLabel(to_string(draft.seed), 802, 484, 19, mint, true, .5f);
+    adjust(5, "Discovery threshold", draft.discoveryThreshold, {1, 5, 10, 15, 20, 30, 40}, " cases");
     if (drawButton({388, 608, 214, 48}, "Defaults"))
         draft = Settings{};
     if (drawButton({615, 608, 310, 48}, "Start simulation", false, true)) {
